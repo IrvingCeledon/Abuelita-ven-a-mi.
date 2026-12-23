@@ -15,3 +15,9 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
 
 <!-- END:nextjs-agent-upgrade -->
+
+## Reglas del proyecto
+
+Antes de cambiar código o textos, lee `docs/equipo.md`: estilo visual, carpetas de cada quien y GitHub.
+El trabajo de cada persona está en `docs/rol-escenario.md` y `docs/rol-juego.md`.
+Las dos personas están aprendiendo: explica lo que haces en español y con palabras simples. El sitio va en inglés.
