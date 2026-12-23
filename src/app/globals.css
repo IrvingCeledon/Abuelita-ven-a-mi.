@@ -1,0 +1,25 @@
+@import "tailwindcss";
+
+:root {
+  --negro: #0f0c0a;
+  --crema: #fbf3e6;
+  --lima: #cef280;
+  /* Color del contorno al usar el teclado. Sobre fondos claros, cámbialo a --negro. */
+  --foco: var(--lima);
+  --salida: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+body {
+  background: var(--negro);
+  color: var(--crema);
+  font-family: var(--fuente-texto), sans-serif;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:focus-visible {
+  outline: 3px solid var(--foco);
+  outline-offset: 4px;
+}
