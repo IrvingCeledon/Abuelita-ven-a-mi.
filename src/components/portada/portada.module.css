@@ -27,8 +27,10 @@
 /* Mismo lugar y tamaño que la marca del carrusel. */
 .marca {
   margin-bottom: auto;
-  font-size: 1.375rem;
-  font-weight: 700;
+  font-family: var(--fuente-titulo), sans-serif;
+  font-size: 1.875rem;
+  font-weight: 900;
+  line-height: 1;
 }
 
 .titulo {
