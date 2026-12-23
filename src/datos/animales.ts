@@ -1,5 +1,7 @@
+export type AnimalId = "avispa" | "serpiente" | "rata" | "rana" | "arana";
+
 export type Animal = {
-  id: string;
+  id: AnimalId;
   nombre: string;
   engano: string;
   frase: string;
@@ -14,10 +16,10 @@ export type Animal = {
   escala: number;
   giro: number;
   altura: number;
-  /** Altura del foco que proyecta la sombra: más alta para animales altos. */
-  alturaLuz: number;
-  /** Centro del círculo de luz en la pared. */
-  alturaDisco: number;
+  /** Cuánto se eleva en el centro, para quedar a la mitad del círculo de luz. */
+  flote: number;
+  /** Mueve al animal a los lados si su cuerpo no queda al centro. Negativo = izquierda. */
+  lado?: number;
 };
 
 export const ANIMALES: Animal[] = [
@@ -34,10 +36,10 @@ export const ANIMALES: Animal[] = [
     reposo: "Wasp_Flying",
     llegada: "Wasp_Attack",
     escala: 1.28,
-    giro: -0.45,
+    giro: -0.6,
     altura: -0.35,
-    alturaLuz: 0.1,
-    alturaDisco: -0.1,
+    flote: 0.6,
+    lado: -0.6,
   },
   {
     id: "serpiente",
@@ -47,15 +49,14 @@ export const ANIMALES: Animal[] = [
     descripcion:
       "Someone you have never met in person writes every day and says they love you. Then something goes wrong, and only you can help with money.",
     consejo: "Never send money to someone you haven’t met in person.",
-    color: "#7BBA92",
+    color: "#56b679",
     modelo: "/modelos/serpiente.glb",
     reposo: "Snake_Idle",
     llegada: "Snake_Attack",
-    escala: 1.55,
+    escala: 1.4,
     giro: -0.55,
     altura: 0,
-    alturaLuz: -1,
-    alturaDisco: -0.2,
+    flote: 0.75,
   },
   {
     id: "rata",
@@ -72,8 +73,7 @@ export const ANIMALES: Animal[] = [
     escala: 1.5,
     giro: -0.75,
     altura: 0,
-    alturaLuz: -1.7,
-    alturaDisco: -0.8,
+    flote: 1.55,
   },
   {
     id: "rana",
@@ -87,11 +87,10 @@ export const ANIMALES: Animal[] = [
     modelo: "/modelos/rana.glb",
     reposo: "Frog_Idle",
     llegada: "Frog_Jump",
-    escala: 1.6,
-    giro: -0.4,
+    escala: 1.3,
+    giro: -0.9,
     altura: 0,
-    alturaLuz: -2.6,
-    alturaDisco: -1.1,
+    flote: 2,
   },
   {
     id: "arana",
@@ -106,9 +105,8 @@ export const ANIMALES: Animal[] = [
     reposo: "Spider_Idle",
     llegada: "Spider_Jump",
     escala: 1,
-    giro: -0.35,
+    giro: -0.3,
     altura: 0,
-    alturaLuz: -2.6,
-    alturaDisco: -1.1,
+    flote: 2.1,
   },
 ];
