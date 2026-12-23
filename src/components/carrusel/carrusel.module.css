@@ -19,7 +19,9 @@
   left: 3.5rem;
   font-size: 1.375rem;
   font-weight: 700;
-  transition: color 0.35s;
+  transition:
+    color 0.35s,
+    opacity 0.35s;
 }
 
 .seccion[data-abierto="true"] .marca {
@@ -32,19 +34,31 @@
   transition: opacity 0.2s;
 }
 
+.seccion[data-listo="false"] .marca,
+.seccion[data-listo="false"] .carrusel,
 .seccion[data-abierto="true"] .carrusel {
   opacity: 0;
 }
 
+/* La pregunta va chica: la respuesta, que es el nombre, es lo grande. */
 .titulo {
   position: absolute;
-  inset: 5.5svh 0 auto;
-  font-family: var(--fuente-titulo), sans-serif;
-  font-size: min(9svh, 7vw);
-  font-weight: 900;
-  line-height: 1;
+  inset: 2.5svh 0 auto;
+  font-size: max(1.375rem, 3svh);
+  font-weight: 700;
+  line-height: 1.2;
   text-align: center;
   pointer-events: none;
+}
+
+/* Muy tenue, pero todavía legible: contraste mayor a 4.5. */
+.cuenta {
+  position: absolute;
+  top: 2.25rem;
+  right: 3.5rem;
+  color: color-mix(in srgb, var(--crema) 52%, var(--negro));
+  font-size: 1.25rem;
+  font-variant-numeric: tabular-nums;
 }
 
 .pista {
@@ -64,13 +78,23 @@
   flex-direction: column;
   align-items: center;
   justify-content: flex-end;
-  padding: 0 0 2.5svh;
+  padding: 0 0 2svh;
   white-space: nowrap;
   text-align: center;
 }
 
 .pieza:focus-visible {
   outline-offset: -0.75rem;
+}
+
+/* En el del centro, el contorno del teclado rodea solo su botón. */
+.pieza[data-centro="true"]:focus-visible {
+  outline: none;
+}
+
+.pieza[data-centro="true"]:focus-visible .abrir {
+  outline: 3px solid var(--crema);
+  outline-offset: 4px;
 }
 
 /* El animal del centro es más ancho que su paso: su zona de clic la cubre completa. */
@@ -85,25 +109,60 @@
 }
 
 .nombre {
+  position: absolute;
+  top: 6.6svh;
+  left: 50%;
+  translate: -50% 0;
   font-family: var(--fuente-titulo), sans-serif;
-  font-size: 9svh;
+  font-size: 8svh;
   font-weight: 900;
   line-height: 1;
-  white-space: nowrap;
-  opacity: 0;
-  transition: opacity 0.2s;
+}
+
+/* Qué hace el animal y cómo abrirlo, en un renglón: abajo del charco de luz solo cabe uno. */
+.pie {
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
 }
 
 .engano {
-  font-size: 1.375rem;
+  font-size: max(1.375rem, 3svh);
   font-weight: 700;
+}
+
+/* Del color de su luz: al tocarlo, ese mismo color llena la pantalla. */
+.abrir {
+  padding: 0.65em 1.5em;
+  border-radius: 99rem;
+  background: var(--color);
+  color: var(--negro);
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1.2;
+  transition: transform 0.2s var(--salida);
+}
+
+@media (hover: hover) {
+  .pieza:hover .abrir {
+    transform: scale(1.05);
+  }
+}
+
+.pieza:active .abrir {
+  transform: scale(0.97);
+}
+
+.nombre,
+.pie {
   opacity: 0;
+  pointer-events: none;
   transition: opacity 0.2s;
 }
 
-.pieza[data-centro="true"] .nombre,
-.pieza[data-centro="true"] .engano {
+.pieza[data-centro="true"] :is(.nombre, .pie) {
   opacity: 1;
+  pointer-events: auto;
 }
 
 .flechas {
@@ -130,15 +189,42 @@
   transform: scale(0.9);
 }
 
-.detalle {
+.abierto {
   --foco: var(--negro);
+  color: var(--negro);
+}
+
+.volver {
+  position: absolute;
+  z-index: 2;
+  top: 5.75rem;
+  left: 2.5rem;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 1rem;
+  font-size: 1.375rem;
+  font-weight: 700;
+  animation: aparecer 0.35s 0.18s both;
+}
+
+.volver svg {
+  transition: transform 0.2s var(--salida);
+}
+
+@media (hover: hover) {
+  .volver:hover svg {
+    transform: translateX(-0.25rem);
+  }
+}
+
+.detalle {
   position: absolute;
   z-index: 2;
   top: 50%;
   left: 54%;
   width: min(36rem, 42vw);
   translate: 0 -50%;
-  color: var(--negro);
   font-size: 1.5rem;
   font-weight: 500;
   line-height: 1.45;
@@ -173,8 +259,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .seccion *,
-  .detalle {
+  .seccion * {
     animation: none;
     transition: none;
   }

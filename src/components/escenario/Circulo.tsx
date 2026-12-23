@@ -4,7 +4,7 @@ import { useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { circuloDe, type ConLuz } from "./luz";
-import { DISCO } from "./medidas";
+import { DISCO, vistaDe } from "./medidas";
 
 const SOMBREADOR = {
   vertexShader: /* glsl */ `
@@ -37,9 +37,9 @@ export default function Circulo({ luz }: ConLuz) {
     [],
   );
 
-  useFrame(({ viewport }) => {
+  useFrame(({ size }) => {
     if (!disco.current || !material.current) return;
-    const { x, y, escala } = circuloDe(luz.current, viewport.width);
+    const { x, y, escala } = circuloDe(luz.current, vistaDe(size).width);
     disco.current.position.set(x, y, DISCO.z);
     disco.current.scale.setScalar(escala);
     disco.current.visible = luz.current.prendido > 0.06;

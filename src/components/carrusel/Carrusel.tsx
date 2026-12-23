@@ -1,21 +1,33 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useRef, useState } from "react";
+import { useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import Flecha from "@/components/base/Flecha";
 import { ANIMALES } from "@/datos/animales";
 import estilos from "./carrusel.module.css";
 import Detalle from "./Detalle";
+import { ENTRADA_LISTA, type Entrada } from "./estado";
 import { useCarrete } from "./useCarrete";
 
 const Escena = dynamic(() => import("./Escena"), { ssr: false });
 
-export default function Carrusel() {
+type Props = {
+  /** Solo con la portada: cómo va la llegada. */
+  entrada?: RefObject<Entrada>;
+  /** `false` mientras se viene de la portada: se esconde y no se puede tocar. */
+  listo?: boolean;
+  /** Cosas 3D extra para la misma escena. */
+  children?: ReactNode;
+};
+
+export default function Carrusel({ entrada, listo = true, children }: Props) {
+  const Titulo = entrada ? "h2" : "h1";
   const pista = useRef<HTMLDivElement>(null);
   const botones = useRef<(HTMLButtonElement | null)[]>([]);
   const [centro, setCentro] = useState(0);
   const [abierto, setAbierto] = useState<number | null>(null);
-  const carrete = useCarrete(pista, setCentro);
+  const carrete = useCarrete(pista, setCentro, listo);
+  if (!listo && abierto !== null) setAbierto(null);
   const hayAbierto = abierto !== null;
 
   const abrir = (indice: number) => {
@@ -44,17 +56,21 @@ export default function Carrusel() {
     <section
       className={estilos.seccion}
       data-abierto={hayAbierto}
+      data-listo={listo}
       aria-label="The five animals"
       onKeyDown={alTeclear}
     >
       <div className={estilos.lienzo}>
-        <Escena estado={carrete.estado} />
+        <Escena estado={carrete.estado} entrada={entrada ?? ENTRADA_LISTA}>
+          {children}
+        </Escena>
       </div>
 
       <p className={estilos.marca}>Museum of Scams</p>
 
-      <div className={estilos.carrusel} inert={hayAbierto}>
-        <h1 className={estilos.titulo}>Which one texted you?</h1>
+      <div className={estilos.carrusel} inert={hayAbierto || !listo}>
+        <Titulo className={estilos.titulo}>Who is texting grandma?</Titulo>
+        <p className={estilos.cuenta} aria-hidden>{`${centro + 1} of ${ANIMALES.length}`}</p>
         <div ref={pista} className={estilos.pista} onPointerDown={carrete.alPresionar}>
           {ANIMALES.map((animal, i) => (
             <button
@@ -74,7 +90,15 @@ export default function Carrusel() {
               }}
             >
               <span className={estilos.nombre}>{animal.nombre}</span>
-              <span className={estilos.engano}>{animal.engano}</span>
+              <span className={estilos.pie}>
+                <span className={estilos.engano}>{animal.engano}</span>
+                <span
+                  className={estilos.abrir}
+                  style={{ "--color": animal.color } as CSSProperties}
+                >
+                  See how it works
+                </span>
+              </span>
             </button>
           ))}
         </div>
@@ -89,7 +113,7 @@ export default function Carrusel() {
       </div>
 
       <p className="sr-only" aria-live="polite">
-        {`${ANIMALES[centro].nombre}. ${ANIMALES[centro].engano}.`}
+        {`${ANIMALES[centro].nombre}. ${ANIMALES[centro].engano}. ${centro + 1} of ${ANIMALES.length}.`}
       </p>
 
       {hayAbierto && <Detalle animal={ANIMALES[abierto]} alCerrar={cerrar} />}

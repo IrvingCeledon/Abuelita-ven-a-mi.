@@ -4,9 +4,9 @@ import { useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import Animal3D, { controlInicial } from "@/components/escenario/Animal3D";
-import { CAMARA, PISO, suavizar } from "@/components/escenario/medidas";
+import { CAMARA, PISO, suavizar, vistaDe } from "@/components/escenario/medidas";
 import { ANIMALES, type Animal } from "@/datos/animales";
-import type { ConEstado } from "./estado";
+import type { ConEntrada, ConEstado } from "./estado";
 
 /** Tamaño general de los modelos. */
 const ESCALA = 0.95;
@@ -41,13 +41,16 @@ export default function Pieza({
   animal,
   indice,
   estado,
-}: ConEstado & { animal: Animal; indice: number }) {
+  entrada,
+}: ConEstado & ConEntrada & { animal: Animal; indice: number }) {
   const cuerpo = useRef<THREE.Group>(null);
   const control = useRef(controlInicial());
   const memoria = useRef({ apertura: 0, salida: 0, enCentro: false });
 
-  useFrame(({ viewport, size, clock }, delta) => {
+  useFrame(({ size, clock }, delta) => {
     if (!cuerpo.current) return;
+    const viewport = vistaDe(size);
+    const { adentro, llega, cierre } = entrada.current;
     const { slider, abierto, cursor, sinMovimiento } = estado.current;
     const { position, rotation, scale } = cuerpo.current;
     const m = memoria.current;
@@ -63,7 +66,15 @@ export default function Pieza({
     const esteAbierto = abierto === indice;
     const otroAbierto = abierto !== null && !esteAbierto;
     m.apertura = suavizar(m.apertura, esteAbierto ? 1 : 0, 5, delta, sinMovimiento);
-    m.salida = suavizar(m.salida, otroAbierto ? 1 : 0, 5, delta, sinMovimiento);
+    // Al llegar de la portada solo se ve el primero; los demás entran cuando el círculo se cierra.
+    const esperando = cierre < 0.7 && foco < 0.5;
+    m.salida = suavizar(
+      m.salida,
+      otroAbierto || esperando ? 1 : 0,
+      5,
+      delta,
+      sinMovimiento || !adentro,
+    );
 
     // Solo flota el del centro. Sin movimiento, queda elevado pero quieto.
     const vaiven = sinMovimiento ? 0 : Math.sin(clock.elapsedTime * FLOTE.ritmo);
@@ -74,8 +85,10 @@ export default function Pieza({
         Math.sign(lugar) * m.salida * viewport.width +
         ladoAbierto(viewport.width, m.apertura) +
         (animal.lado ?? 0) * foco,
-      PISO + animal.altura * fila.escala + (animal.flote + vaiven * FLOTE.vaiven) * foco,
-      fila.z,
+      PISO +
+        animal.altura * fila.escala +
+        (animal.flote + vaiven * FLOTE.vaiven + (1 - llega) * 1.2) * foco,
+      fila.z - (1 - llega) * 6 * foco,
     );
 
     // El del centro mira hacia el cursor; los demás quedan quietos.
@@ -89,8 +102,9 @@ export default function Pieza({
     // Solo el del centro proyecta sombra: es el único bajo el foco.
     c.sombra = foco > 0.4;
     // Saluda al llegar al centro, y no otra vez hasta que se haya alejado.
-    if (foco > 0.9 && !m.enCentro && slider) c.saludos += 1;
-    m.enCentro = foco > (m.enCentro ? 0.5 : 0.9);
+    const cerca = llega > 0.95 ? foco : 0;
+    if (cerca > 0.9 && !m.enCentro && slider) c.saludos += 1;
+    m.enCentro = cerca > (m.enCentro ? 0.5 : 0.9);
   });
 
   return (

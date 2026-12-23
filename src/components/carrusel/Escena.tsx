@@ -1,26 +1,41 @@
 "use client";
 
-import { Suspense, useRef } from "react";
+import { Suspense, useRef, type ReactNode, type RefObject } from "react";
 import { useFrame } from "@react-three/fiber";
 import { useGLTF } from "@react-three/drei";
 import * as THREE from "three";
 import Foco from "@/components/escenario/Foco";
 import Lienzo from "@/components/escenario/Lienzo";
 import { luzInicial, type ConLuz, type EstadoLuz } from "@/components/escenario/luz";
-import { suavizar } from "@/components/escenario/medidas";
+import { suavizar, vistaDe } from "@/components/escenario/medidas";
 import { ANIMALES } from "@/datos/animales";
-import { indiceEn, type ConEstado, type EstadoCarrusel } from "./estado";
+import {
+  indiceEn,
+  type ConEntrada,
+  type ConEstado,
+  type Entrada,
+  type EstadoCarrusel,
+} from "./estado";
 import Pieza, { ladoAbierto } from "./Pieza";
 
-export default function Escena({ estado }: ConEstado) {
+/** Luz tenue en el cuarto del estafador: ahí casi todo lo alumbra su pantalla. */
+const TENUE_PORTADA = 0.16;
+
+export default function Escena({
+  estado,
+  entrada,
+  children,
+}: ConEstado & ConEntrada & { children?: ReactNode }) {
+  const luzTenue = useRef(1);
   const luz = useRef(luzInicial(ANIMALES[0].color));
   return (
-    <Lienzo>
-      <Director estado={estado} luz={luz} />
+    <Lienzo luzTenue={luzTenue}>
+      {children}
+      <Director estado={estado} entrada={entrada} luz={luz} luzTenue={luzTenue} />
       <Foco luz={luz} />
       {ANIMALES.map((animal, indice) => (
         <Suspense key={animal.id} fallback={null}>
-          <Pieza animal={animal} indice={indice} estado={estado} />
+          <Pieza animal={animal} indice={indice} estado={estado} entrada={entrada} />
         </Suspense>
       ))}
     </Lienzo>
@@ -28,12 +43,30 @@ export default function Escena({ estado }: ConEstado) {
 }
 
 /** Corre antes que todo lo demás (-1): avanza el carrusel y le dice a la luz qué hacer. */
-function Director({ estado, luz }: ConEstado & ConLuz) {
-  useFrame(({ viewport }, delta) => {
+function Director({
+  estado,
+  entrada,
+  luz,
+  luzTenue,
+}: ConEstado & ConEntrada & ConLuz & { luzTenue: RefObject<number> }) {
+  useFrame(({ size }, delta) => {
     estado.current.slider?.update();
-    dirigirLuz(luz.current, estado.current, viewport.width, delta);
+    dirigirLuz(luz.current, estado.current, vistaDe(size).width, delta);
+    // Mientras se llega de la portada, manda el scroll.
+    if (entrada.current.cierre < 1) luzDeEntrada(luz.current, entrada.current);
+    atenuar(luzTenue, entrada.current.adentro);
   }, -1);
   return null;
+}
+
+function luzDeEntrada(luz: EstadoLuz, { adentro, cierre }: Entrada) {
+  luz.prendido = adentro ? 1 : 0;
+  luz.apertura = adentro ? 1 - cierre : 0;
+  luz.x = 0;
+}
+
+function atenuar(tenue: RefObject<number>, adentro: boolean) {
+  tenue.current = adentro ? 1 : TENUE_PORTADA;
 }
 
 function dirigirLuz(luz: EstadoLuz, estado: EstadoCarrusel, ancho: number, delta: number) {

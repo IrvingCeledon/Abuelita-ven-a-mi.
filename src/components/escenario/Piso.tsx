@@ -4,7 +4,7 @@ import { useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { circuloDe, type ConLuz } from "./luz";
-import { DISCO, NEGRO, PISO } from "./medidas";
+import { DISCO, NEGRO, PISO, vistaDe } from "./medidas";
 
 /** Qué tan oscura es la sombra del animal: 0 no se ve, 1 es negra. */
 const SOMBRA = 0.5;
@@ -70,10 +70,10 @@ export default function Piso({ luz }: ConLuz) {
     [],
   );
 
-  useFrame(({ viewport }) => {
+  useFrame(({ size }) => {
     if (!material.current || !sombra.current) return;
     const { color, prendido, apertura } = luz.current;
-    const { x, y, escala } = circuloDe(luz.current, viewport.width);
+    const { x, y, escala } = circuloDe(luz.current, vistaDe(size).width);
     const { uColor, uDisco, uPrendido, uApertura } = material.current.uniforms;
     uColor.value.copy(color);
     uDisco.value.set(x, y, DISCO.radio * escala);

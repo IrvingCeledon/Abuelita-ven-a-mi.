@@ -12,6 +12,22 @@ export type EstadoCarrusel = {
   sinMovimiento: boolean;
 };
 
+/** Cómo va la llegada desde la portada. La portada lo cambia en cada cuadro. */
+export type Entrada = {
+  /** `false` mientras la cámara sigue en el cuarto del estafador. */
+  adentro: boolean;
+  /** 0 el primer animal está al fondo, 1 ya llegó a su lugar. */
+  llega: number;
+  /** 0 el color llena la pantalla, 1 ya es un círculo. */
+  cierre: number;
+};
+export type ConEntrada = { entrada: RefObject<Entrada> };
+
+/** Sin portada, el carrusel empieza listo. */
+export const ENTRADA_LISTA: RefObject<Entrada> = {
+  current: { adentro: true, llega: 1, cierre: 1 },
+};
+
 export type ConEstado = { estado: RefObject<EstadoCarrusel> };
 
 export const estadoInicial = (): EstadoCarrusel => ({
