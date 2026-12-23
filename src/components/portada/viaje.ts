@@ -10,6 +10,11 @@ export const ESCRITORIO = 100;
  */
 export const GUION = {
   rodear: [0.06, 0.44],
+  /** El mensaje empieza a escribirse aquí, y se borra si se sube más allá de `borrar`. */
+  borrar: 0.2,
+  escribir: 0.32,
+  /** Para quien baja rápido: aquí se escribe lo que falte. */
+  completar: [0.52, 0.61],
   acercarse: [0.52, 0.74],
   /** La pantalla se llena de color. */
   llenarse: [0.62, 0.73],

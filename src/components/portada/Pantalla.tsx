@@ -12,7 +12,7 @@ const LINEAS = [
   "Don't tell mom.",
 ];
 const TOTAL = LINEAS.join("").length;
-const LETRAS_POR_SEGUNDO = 7;
+const LETRAS_POR_SEGUNDO = 12;
 const ANCHO = 1024;
 const ALTO = 800;
 
@@ -69,6 +69,8 @@ function escribir(lienzo: HTMLCanvasElement, letras: number) {
 export default function Pantalla({ viaje, color }: ConViaje & { color: string }) {
   const material = useRef<THREE.ShaderMaterial>(null);
   const escritas = useRef(-1);
+  /** En qué segundo empezó a escribir, o null si la pantalla aún no se ve. */
+  const inicio = useRef<number | null>(null);
   const textura = useMemo(() => {
     const lienzo = document.createElement("canvas");
     lienzo.width = ANCHO;
@@ -93,9 +95,13 @@ export default function Pantalla({ viaje, color }: ConViaje & { color: string })
     const { uTexto, uLleno } = material.current.uniforms;
     uLleno.value = tramo(p, GUION.llenarse);
 
-    // Escribe con el tiempo, pero si alguien baja rápido alcanza a verse completo.
-    const porTiempo = (clock.elapsedTime - 1) * LETRAS_POR_SEGUNDO;
-    const porScroll = tramo(p, [0.2, 0.5]) * TOTAL;
+    // Empieza cuando la cámara ya ve la pantalla. Si se regresa al inicio, vuelve a empezar.
+    if (p < GUION.borrar) inicio.current = null;
+    else if (p > GUION.escribir) inicio.current ??= clock.elapsedTime;
+    const porTiempo =
+      inicio.current === null ? 0 : (clock.elapsedTime - inicio.current) * LETRAS_POR_SEGUNDO;
+    // Si alguien baja rápido, se completa antes de cruzar el vidrio.
+    const porScroll = tramo(p, GUION.completar) * TOTAL;
     const letras = sinMovimiento
       ? TOTAL
       : Math.floor(THREE.MathUtils.clamp(Math.max(porTiempo, porScroll), 0, TOTAL));
