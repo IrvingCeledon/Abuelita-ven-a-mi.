@@ -6,7 +6,7 @@ import * as THREE from "three";
 import Animal3D, { controlInicial } from "@/components/escenario/Animal3D";
 import { CAMARA, PISO, suavizar, vistaDe } from "@/components/escenario/medidas";
 import { ANIMALES, type Animal } from "@/datos/animales";
-import type { ConEntrada, ConEstado } from "./estado";
+import { RAPIDEZ_ABRIR, type ConEntrada, type ConEstado } from "./estado";
 
 /** Tamaño general de los modelos. */
 const ESCALA = 0.95;
@@ -14,9 +14,15 @@ const ESCALA = 0.95;
 const FLOTE = { vaiven: 0.13, ritmo: 1.3 };
 /** Brillo de los animales que no están al centro: casi siluetas. */
 const PENUMBRA = 0.32;
+/** Separación entre animales, en partes del alto. Es el mismo `--paso: 32svh` del CSS. */
+const PASO = 0.32;
+/** Desde dónde llega volando el primer animal al venir de la portada. */
+const LLEGADA = { arriba: 1.2, atras: 6 };
+/** Qué tan cerrado debe ir el círculo de la portada para que entren los demás animales. */
+const ENTRAN_LOS_DEMAS = 0.7;
 const { damp, lerp, clamp, smoothstep } = THREE.MathUtils;
 
-/** Al abrirse, el animal y su luz se van a la izquierda para dejarle lugar al texto. */
+/** Al abrirse, el animal y su luz se van a la izquierda para dejarle lugar al texto (`.detalle` en el CSS). */
 export const ladoAbierto = (ancho: number, apertura: number) => -ancho * 0.24 * apertura;
 
 /**
@@ -53,25 +59,26 @@ export default function Pieza({
     const { adentro, llega, cierre } = entrada.current;
     const { slider, abierto, cursor, sinMovimiento } = estado.current;
     const { position, rotation, scale } = cuerpo.current;
+    /** Lo que este animal recuerda del cuadro anterior. */
     const m = memoria.current;
 
     const n = ANIMALES.length;
     const lugar = slider?.parallaxValues?.[indice] ?? (indice > n / 2 ? indice - n : indice);
     const paso = slider
       ? (slider.viewport.itemWidth / size.width) * viewport.width
-      : viewport.height * 0.32;
+      : viewport.height * PASO;
     /** 1 al centro, 0 a los lados. */
     const foco = smoothstep(1 - Math.abs(lugar), 0, 1);
 
     const esteAbierto = abierto === indice;
     const otroAbierto = abierto !== null && !esteAbierto;
-    m.apertura = suavizar(m.apertura, esteAbierto ? 1 : 0, 5, delta, sinMovimiento);
+    m.apertura = suavizar(m.apertura, esteAbierto ? 1 : 0, RAPIDEZ_ABRIR, delta, sinMovimiento);
     // Al llegar de la portada solo se ve el primero; los demás entran cuando el círculo se cierra.
-    const esperando = cierre < 0.7 && foco < 0.5;
+    const esperando = cierre < ENTRAN_LOS_DEMAS && foco < 0.5;
     m.salida = suavizar(
       m.salida,
       otroAbierto || esperando ? 1 : 0,
-      5,
+      RAPIDEZ_ABRIR,
       delta,
       sinMovimiento || !adentro,
     );
@@ -87,8 +94,8 @@ export default function Pieza({
         (animal.lado ?? 0) * foco,
       PISO +
         animal.altura * fila.escala +
-        (animal.flote + vaiven * FLOTE.vaiven + (1 - llega) * 1.2) * foco,
-      fila.z - (1 - llega) * 6 * foco,
+        (animal.flote + vaiven * FLOTE.vaiven + (1 - llega) * LLEGADA.arriba) * foco,
+      fila.z - (1 - llega) * LLEGADA.atras * foco,
     );
 
     // El del centro mira hacia el cursor; los demás quedan quietos.

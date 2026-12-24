@@ -2,6 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
+import Marca from "@/components/base/Marca";
 import Flecha from "@/components/base/Flecha";
 import { ANIMALES } from "@/datos/animales";
 import estilos from "./carrusel.module.css";
@@ -66,7 +67,7 @@ export default function Carrusel({ entrada, listo = true, children }: Props) {
         </Escena>
       </div>
 
-      <p className={estilos.marca}>Museum of Scams</p>
+      <Marca oculta={hayAbierto || !listo} />
 
       <div className={estilos.carrusel} inert={hayAbierto || !listo}>
         <Titulo className={estilos.titulo}>Who is texting grandma?</Titulo>

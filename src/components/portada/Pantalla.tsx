@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
-import { GUION, tramo, type ConViaje } from "./viaje";
+import { GUION, tramo, type ConViaje } from "./guion";
 
 const LINEAS = [
   "Hi grandma, it's me.",
@@ -13,8 +13,11 @@ const LINEAS = [
 ];
 const TOTAL = LINEAS.join("").length;
 const LETRAS_POR_SEGUNDO = 12;
+/** El dibujo del texto, en pixeles. Si una línea nueva no cabe, baja `letra`. */
 const ANCHO = 1024;
 const ALTO = 800;
+const TEXTO = { letra: 74, izquierda: 70, primeraLinea: 190, entreLineas: 145 };
+const CURSOR = { separacion: 8, sube: 58, ancho: 36, alto: 70 };
 
 const SOMBREADOR = {
   vertexShader: /* glsl */ `
@@ -51,15 +54,18 @@ function escribir(lienzo: HTMLCanvasElement, letras: number) {
   pincel.fillStyle = "#000";
   pincel.fillRect(0, 0, ANCHO, ALTO);
   pincel.fillStyle = "#fff";
-  pincel.font = "700 74px monospace";
+  pincel.font = `700 ${TEXTO.letra}px monospace`;
   let quedan = letras;
   for (const [i, linea] of LINEAS.entries()) {
     const visto = linea.slice(0, Math.max(0, quedan));
-    const y = 190 + i * 145;
-    pincel.fillText(visto, 70, y);
+    const y = TEXTO.primeraLinea + i * TEXTO.entreLineas;
+    pincel.fillText(visto, TEXTO.izquierda, y);
     // El cursor va en la línea que se está escribiendo.
     const aqui = quedan >= 0 && (quedan < linea.length || i === LINEAS.length - 1);
-    if (aqui) pincel.fillRect(78 + pincel.measureText(visto).width, y - 58, 36, 70);
+    if (aqui) {
+      const x = TEXTO.izquierda + pincel.measureText(visto).width + CURSOR.separacion;
+      pincel.fillRect(x, y - CURSOR.sube, CURSOR.ancho, CURSOR.alto);
+    }
     quedan -= linea.length;
     if (quedan < 0) break;
   }
@@ -91,17 +97,17 @@ export default function Pantalla({ viaje, color }: ConViaje & { color: string })
 
   useFrame(({ clock }) => {
     if (!material.current) return;
-    const { p, sinMovimiento } = viaje.current;
+    const { avance, sinMovimiento } = viaje.current;
     const { uTexto, uLleno } = material.current.uniforms;
-    uLleno.value = tramo(p, GUION.llenarse);
+    uLleno.value = tramo(avance, GUION.llenarPantalla);
 
     // Empieza cuando la cámara ya ve la pantalla. Si se regresa al inicio, vuelve a empezar.
-    if (p < GUION.borrar) inicio.current = null;
-    else if (p > GUION.escribir) inicio.current ??= clock.elapsedTime;
+    if (avance < GUION.borrarMensaje) inicio.current = null;
+    else if (avance > GUION.escribirMensaje) inicio.current ??= clock.elapsedTime;
     const porTiempo =
       inicio.current === null ? 0 : (clock.elapsedTime - inicio.current) * LETRAS_POR_SEGUNDO;
     // Si alguien baja rápido, se completa antes de cruzar el vidrio.
-    const porScroll = tramo(p, GUION.completar) * TOTAL;
+    const porScroll = tramo(avance, GUION.completarMensaje) * TOTAL;
     const letras = sinMovimiento
       ? TOTAL
       : Math.floor(THREE.MathUtils.clamp(Math.max(porTiempo, porScroll), 0, TOTAL));

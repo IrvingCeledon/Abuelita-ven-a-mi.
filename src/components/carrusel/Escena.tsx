@@ -7,10 +7,11 @@ import * as THREE from "three";
 import Foco from "@/components/escenario/Foco";
 import Lienzo from "@/components/escenario/Lienzo";
 import { luzInicial, type ConLuz, type EstadoLuz } from "@/components/escenario/luz";
-import { suavizar, vistaDe } from "@/components/escenario/medidas";
+import { ORDEN, suavizar, vistaDe } from "@/components/escenario/medidas";
 import { ANIMALES } from "@/datos/animales";
 import {
   indiceEn,
+  RAPIDEZ_ABRIR,
   type ConEntrada,
   type ConEstado,
   type Entrada,
@@ -20,6 +21,8 @@ import Pieza, { ladoAbierto } from "./Pieza";
 
 /** Luz tenue en el cuarto del estafador: ahí casi todo lo alumbra su pantalla. */
 const TENUE_PORTADA = 0.16;
+/** Qué tan rápido prende y apaga el foco al cambiar de animal. */
+const RAPIDEZ_FOCO = 12;
 
 export default function Escena({
   estado,
@@ -42,7 +45,7 @@ export default function Escena({
   );
 }
 
-/** Corre antes que todo lo demás (-1): avanza el carrusel y le dice a la luz qué hacer. */
+/** Corre antes que los animales y la luz: avanza el carrusel y le dice a la luz qué hacer. */
 function Director({
   estado,
   entrada,
@@ -55,7 +58,7 @@ function Director({
     // Mientras se llega de la portada, manda el scroll.
     if (entrada.current.cierre < 1) luzDeEntrada(luz.current, entrada.current);
     atenuar(luzTenue, entrada.current.adentro);
-  }, -1);
+  }, ORDEN.carrusel);
   return null;
 }
 
@@ -75,8 +78,14 @@ function dirigirLuz(luz: EstadoLuz, estado: EstadoCarrusel, ancho: number, delta
   const lejos = Math.abs(posicion - Math.round(posicion));
   // Entre un animal y otro la luz se cierra; al centrarse, se abre con su color.
   const meta = sinMovimiento ? 1 : 1 - THREE.MathUtils.smoothstep(lejos, 0.05, 0.42);
-  luz.prendido = suavizar(luz.prendido, meta, 12, delta, sinMovimiento);
-  luz.apertura = suavizar(luz.apertura, abierto === null ? 0 : 1, 5, delta, sinMovimiento);
+  luz.prendido = suavizar(luz.prendido, meta, RAPIDEZ_FOCO, delta, sinMovimiento);
+  luz.apertura = suavizar(
+    luz.apertura,
+    abierto === null ? 0 : 1,
+    RAPIDEZ_ABRIR,
+    delta,
+    sinMovimiento,
+  );
   luz.color.set(ANIMALES[abierto ?? indiceEn(posicion)].color);
   luz.x = ladoAbierto(ancho, luz.apertura);
 }

@@ -3,7 +3,8 @@
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
-import { GUION, tramo, type ConViaje } from "./viaje";
+import { ORDEN } from "@/components/escenario/medidas";
+import { GUION, tramo, type ConViaje } from "./guion";
 
 const SOMBREADOR = {
   vertexShader: /* glsl */ `
@@ -62,6 +63,9 @@ const SOMBREADOR = {
     }`,
 };
 
+/** El reflejo empieza y termina afuera de la pantalla, para que entre y salga completo. */
+const FUERA_DEL_VIDRIO = [-0.2, 1.7] as const;
+
 /**
  * Dibuja la escena, le toma una foto y la vuelve a dibujar a través del vidrio.
  * Cuando no hay efecto se salta la foto, para no gastar.
@@ -108,23 +112,23 @@ export default function Vidrio({ viaje, color }: ConViaje & { color: string }) {
     };
   }, [recursos, escena, camara, gl]);
 
-  // Con prioridad 1, este bloque se encarga de dibujar en lugar de React Three Fiber.
+  // Al usar un orden mayor a 0, este bloque se encarga de dibujar en lugar de React Three Fiber.
   useFrame(({ gl: pintor, scene, camera, clock }) => {
     pintor.render(scene, camera);
-    const { p, sinMovimiento } = viaje.current;
-    const fuerza = tramo(p, GUION.entraVidrio) * (1 - tramo(p, GUION.saleVidrio));
+    const { avance, sinMovimiento } = viaje.current;
+    const fuerza = tramo(avance, GUION.entraVidrio) * (1 - tramo(avance, GUION.saleVidrio));
     if (sinMovimiento || fuerza < 0.002 || !material.current) return;
 
     const { uFoto, uFuerza, uTiempo, uBrillo } = material.current.uniforms;
     uFuerza.value = fuerza;
     uTiempo.value = clock.elapsedTime % 100;
-    uBrillo.value = THREE.MathUtils.mapLinear(p, 0.64, 0.84, -0.2, 1.7);
+    uBrillo.value = THREE.MathUtils.mapLinear(avance, ...GUION.reflejo, ...FUERA_DEL_VIDRIO);
     pintor.copyFramebufferToTexture(uFoto.value);
     const limpiar = pintor.autoClear;
     pintor.autoClear = false;
     pintor.render(escena, camara);
     pintor.autoClear = limpiar;
-  }, 1);
+  }, ORDEN.dibujar);
 
   return null;
 }

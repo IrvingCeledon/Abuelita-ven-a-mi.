@@ -8,12 +8,22 @@ import { clone } from "three/examples/jsm/utils/SkeletonUtils.js";
 import Animal3D, { controlInicial } from "@/components/escenario/Animal3D";
 import { ANIMALES } from "@/datos/animales";
 import Pantalla from "./Pantalla";
-import { ESCRITORIO, type ConViaje } from "./viaje";
+import { ESCRITORIO } from "./camara";
+import type { ConViaje } from "./guion";
 
 const ESTAFADOR = "/modelos/estafador.glb";
 const COMPU = "/modelos/Computer.glb";
 const ARANA = ANIMALES.find(({ id }) => id === "arana")!;
+/** Altura de la mesa. La compu se para encima. */
 const MESA = 1.55;
+const ESCALA_COMPU = 18;
+/** Dónde se sienta: abajo de su altura de pie y atrás del teclado. */
+const ASIENTO: [number, number, number] = [0, -0.57, 1.85];
+/** Luz de la pantalla: `base` es su fuerza y lo demás, cuánto tiembla. */
+const MONITOR = { base: 6.5, temblor: 0.35, temblorRapido: 0.25 };
+/** Movimientos del estafador, en radianes. */
+const TECLEO = { rapidez: 13, fuerza: 0.22 };
+const CABEZA = { asiente: 0.03, voltea: 0.06 };
 const MADERA = "#4A382B";
 
 /** Copia un modelo y lo deja mate, como los animales: sin manchas blancas de reflejo. */
@@ -37,7 +47,8 @@ export default function Escritorio({ viaje, color }: ConViaje & { color: string 
     if (!brillo.current) return;
     const t = viaje.current.sinMovimiento ? 0 : clock.elapsedTime;
     // Parpadeo apenas visible, como de monitor viejo.
-    brillo.current.intensity = 6.5 + Math.sin(t * 7) * 0.35 + Math.sin(t * 17) * 0.25;
+    brillo.current.intensity =
+      MONITOR.base + Math.sin(t * 7) * MONITOR.temblor + Math.sin(t * 17) * MONITOR.temblorRapido;
   });
 
   return (
@@ -47,6 +58,7 @@ export default function Escritorio({ viaje, color }: ConViaje & { color: string 
       </Compu>
       <pointLight ref={brillo} position={[0, 2.35, 1]} color={color} decay={2} />
       <Estafador viaje={viaje} />
+      {/* Mesa, asiento y respaldo. */}
       <Mueble posicion={[0, MESA - 0.06, 0.05]} medidas={[4, 0.12, 2]} />
       <Mueble posicion={[0, 1.03, 1.95]} medidas={[1.1, 0.12, 1]} />
       <Mueble posicion={[0, 1.8, 2.5]} medidas={[1.1, 0.9, 0.1]} />
@@ -82,7 +94,7 @@ function Compu({ children }: { children: React.ReactNode }) {
     return copia;
   }, [scene]);
   return (
-    <group position-y={MESA} scale={18}>
+    <group position-y={MESA} scale={ESCALA_COMPU}>
       <primitive object={cuerpo} />
       {children}
     </group>
@@ -107,17 +119,19 @@ function Estafador({ viaje }: ConViaje) {
     const t = clock.elapsedTime;
     manos.forEach((mano, i) => {
       if (!mano) return;
-      const golpe = Math.max(0, Math.sin(t * (13 + i * 2.3) + i * 2)) * 0.22;
+      // Cada mano lleva su propio ritmo, para que no suban juntas.
+      const ritmo = t * (TECLEO.rapidez + i * 2.3) + i * 2;
+      const golpe = Math.max(0, Math.sin(ritmo)) * TECLEO.fuerza;
       angulo.current.set(golpe, 0, golpe * 0.4);
       mano.objeto.quaternion.copy(mano.base).multiply(giro.current.setFromEuler(angulo.current));
     });
     if (!cabeza) return;
-    angulo.current.set(Math.sin(t * 0.9) * 0.03, Math.sin(t * 0.55) * 0.06, 0);
+    angulo.current.set(Math.sin(t * 0.9) * CABEZA.asiente, Math.sin(t * 0.55) * CABEZA.voltea, 0);
     cabeza.objeto.quaternion.copy(cabeza.base).multiply(giro.current.setFromEuler(angulo.current));
   });
 
   return (
-    <group position={[0, -0.57, 1.85]} rotation-y={Math.PI / 2}>
+    <group position={ASIENTO} rotation-y={Math.PI / 2}>
       <primitive object={cuerpo} />
     </group>
   );

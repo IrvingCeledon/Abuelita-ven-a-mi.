@@ -1,6 +1,12 @@
 import * as THREE from "three";
 
-/** Medidas del cuarto. Las comparten la luz, el piso y los animales. */
+/**
+ * En qué orden corre cada `useFrame`: del número menor al mayor. Los que no dicen nada van en 0.
+ * Cada uno necesita lo que calculó el anterior.
+ */
+export const ORDEN = { portada: -2, carrusel: -1, dibujar: 1 };
+
+/** El negro del cuarto. Es el mismo `--negro` de `globals.css`: si cambia uno, cambia el otro. */
 export const NEGRO = new THREE.Color("#0F0C0A");
 /** Distancia de la cámara al animal del centro. */
 export const CAMARA = 19.8;

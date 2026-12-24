@@ -12,6 +12,12 @@ export type EstadoCarrusel = {
   sinMovimiento: boolean;
 };
 
+/**
+ * Qué tan rápido se abre y se cierra un animal.
+ * La usan el animal y su luz: tienen que moverse juntos.
+ */
+export const RAPIDEZ_ABRIR = 5;
+
 /** Cómo va la llegada desde la portada. La portada lo cambia en cada cuadro. */
 export type Entrada = {
   /** `false` mientras la cámara sigue en el cuarto del estafador. */
