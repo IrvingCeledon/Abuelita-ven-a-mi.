@@ -1,0 +1,15 @@
+.marca {
+  position: absolute;
+  z-index: 2;
+  top: var(--margen-y);
+  left: var(--margen-x);
+  font-family: var(--fuente-titulo), sans-serif;
+  font-size: var(--letra-grande);
+  font-weight: 900;
+  line-height: 1;
+  transition: opacity 0.2s;
+}
+
+.marca[data-oculta="true"] {
+  opacity: 0;
+}

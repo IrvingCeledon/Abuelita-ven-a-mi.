@@ -12,11 +12,16 @@ const ARRIBA = { y: 11, z: 3 };
 const FRENTE = { x: -2, y: 0.5, z: 8 };
 const { lerp } = THREE.MathUtils;
 
+/** Hace que una lámpara mire a un punto del cuarto. */
 function apuntar(lampara: THREE.SpotLight, x: number, y: number) {
   lampara.target.position.set(x, y, 0);
   lampara.target.updateMatrixWorld();
 }
 
+/**
+ * Las dos lámparas que siguen al animal del centro: una arriba, con sombra, y otra de frente.
+ * Leen {@link ConLuz} en cada cuadro. Van dentro de `Foco.tsx`.
+ */
 export default function Lamparas({ luz }: ConLuz) {
   const arriba = useRef<THREE.SpotLight>(null);
   const frente = useRef<THREE.SpotLight>(null);

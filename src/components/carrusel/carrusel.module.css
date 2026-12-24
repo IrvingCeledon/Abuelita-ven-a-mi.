@@ -1,3 +1,8 @@
+/*
+ * La pantalla del carrusel. Los textos de cada animal están en `botonAnimal.module.css`.
+ *
+ * ! `--paso` es la separación entre animales. También está en `AnimalEnFila.tsx`, como PASO.
+ */
 .seccion {
   --paso: 32svh;
   position: relative;
@@ -6,46 +11,51 @@
   overflow: hidden;
 }
 
-.lienzo {
+/* Dos capas del mismo tamaño: atrás el 3D, adelante los textos y botones. */
+.lienzo,
+.controles {
   position: absolute;
   inset: 0;
+}
+
+.lienzo {
   pointer-events: none;
 }
 
-.marca {
-  position: absolute;
-  z-index: 2;
-  top: 2.25rem;
-  left: 3.5rem;
-  font-size: 1.375rem;
-  font-weight: 700;
-  transition: color 0.35s;
-}
-
-.seccion[data-abierto="true"] .marca {
-  color: var(--negro);
-}
-
-.carrusel {
-  position: absolute;
-  inset: 0;
+.controles {
   transition: opacity 0.2s;
 }
 
-.seccion[data-abierto="true"] .carrusel {
+/* Se esconden al venir de la portada y al abrir un animal. */
+.seccion[data-listo="false"] .controles,
+.seccion[data-abierto="true"] .controles {
   opacity: 0;
 }
 
-.titulo {
+/* ---------- Arriba ---------- */
+
+/* La pregunta va chica: la respuesta, que es el nombre, es lo grande. */
+.pregunta {
   position: absolute;
-  inset: 5.5svh 0 auto;
-  font-family: var(--fuente-titulo), sans-serif;
-  font-size: min(9svh, 7vw);
-  font-weight: 900;
-  line-height: 1;
+  inset: 2.5svh 0 auto;
+  font-size: max(var(--letra), 3svh);
+  font-weight: 700;
+  line-height: 1.2;
   text-align: center;
   pointer-events: none;
 }
+
+/* Muy tenue, pero todavía legible: contraste mayor a 4.5. */
+.cuenta {
+  position: absolute;
+  top: var(--margen-y);
+  right: var(--margen-x);
+  color: color-mix(in srgb, var(--crema) 52%, var(--negro));
+  font-size: var(--letra-chica);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- La fila que se arrastra ---------- */
 
 .pista {
   position: absolute;
@@ -56,55 +66,7 @@
   user-select: none;
 }
 
-.pieza {
-  position: relative;
-  flex: 0 0 var(--paso);
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: flex-end;
-  padding: 0 0 2.5svh;
-  white-space: nowrap;
-  text-align: center;
-}
-
-.pieza:focus-visible {
-  outline-offset: -0.75rem;
-}
-
-/* El animal del centro es más ancho que su paso: su zona de clic la cubre completa. */
-.pieza[data-centro="true"] {
-  z-index: 1;
-}
-
-.pieza[data-centro="true"]::before {
-  content: "";
-  position: absolute;
-  inset: 0 -6svh;
-}
-
-.nombre {
-  font-family: var(--fuente-titulo), sans-serif;
-  font-size: 9svh;
-  font-weight: 900;
-  line-height: 1;
-  white-space: nowrap;
-  opacity: 0;
-  transition: opacity 0.2s;
-}
-
-.engano {
-  font-size: 1.375rem;
-  font-weight: 700;
-  opacity: 0;
-  transition: opacity 0.2s;
-}
-
-.pieza[data-centro="true"] .nombre,
-.pieza[data-centro="true"] .engano {
-  opacity: 1;
-}
+/* ---------- Flechas a los lados ---------- */
 
 .flechas {
   position: absolute;
@@ -130,51 +92,8 @@
   transform: scale(0.9);
 }
 
-.detalle {
-  --foco: var(--negro);
-  position: absolute;
-  z-index: 2;
-  top: 50%;
-  left: 54%;
-  width: min(36rem, 42vw);
-  translate: 0 -50%;
-  color: var(--negro);
-  font-size: 1.5rem;
-  font-weight: 500;
-  line-height: 1.45;
-  animation: aparecer 0.35s 0.18s both;
-}
-
-.detalle h2 {
-  margin-bottom: 1.25rem;
-  font-family: var(--fuente-titulo), sans-serif;
-  font-size: clamp(4rem, 8vw, 8.75rem);
-  font-weight: 900;
-  line-height: 0.95;
-  white-space: nowrap;
-}
-
-.detalle .frase {
-  margin-bottom: 1rem;
-  font-size: 1.875rem;
-  font-weight: 700;
-  line-height: 1.2;
-}
-
-.detalle .consejo {
-  margin: 1.75rem 0 2rem;
-  font-weight: 700;
-}
-
-@keyframes aparecer {
-  from {
-    opacity: 0;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .seccion *,
-  .detalle {
+  .seccion * {
     animation: none;
     transition: none;
   }

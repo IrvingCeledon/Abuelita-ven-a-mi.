@@ -1,11 +1,20 @@
 @import "tailwindcss";
 
 :root {
+  /* También está en `escenario/medidas.ts`, para el 3D. */
   --negro: #0f0c0a;
   --crema: #fbf3e6;
   --lima: #cef280;
   /* Color del contorno al usar el teclado. Sobre fondos claros, cámbialo a --negro. */
   --foco: var(--lima);
+  /* Distancia de las orillas para la marca, el contador y los textos. */
+  --margen-x: 3.5rem;
+  --margen-y: 2.25rem;
+  /* Tamaños de letra que se repiten. Los títulos enormes van en cada archivo. */
+  --letra-chica: 1.25rem;
+  --letra: 1.375rem;
+  --letra-grande: 1.875rem;
+  /* Curva de movimiento: arranca rápido y frena suave. */
   --salida: cubic-bezier(0.16, 1, 0.3, 1);
 }
 

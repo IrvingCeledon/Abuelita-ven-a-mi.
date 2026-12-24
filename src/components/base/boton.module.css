@@ -1,7 +1,8 @@
 .boton {
-  padding: 1.1rem 2rem;
+  padding: 1.1rem 2.25rem;
+  border-radius: 99rem;
   background: var(--negro);
   color: var(--crema);
-  font-size: 1.375rem;
+  font-size: var(--letra);
   font-weight: 700;
 }

@@ -1,0 +1,83 @@
+/* La explicación de un animal. El fondo ya es de su color, por eso todo va en negro. */
+.detalle {
+  --foco: var(--negro);
+  color: var(--negro);
+}
+
+.volver,
+.texto {
+  position: absolute;
+  z-index: 2;
+  animation: aparecer 0.35s 0.18s both;
+}
+
+/* ---------- Botón para regresar, arriba a la izquierda ---------- */
+
+.volver {
+  top: 1.25rem;
+  left: 2.5rem;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 1rem;
+  font-size: var(--letra);
+  font-weight: 700;
+}
+
+.volver svg {
+  transition: transform 0.2s var(--salida);
+}
+
+@media (hover: hover) {
+  .volver:hover svg {
+    transform: translateX(-0.25rem);
+  }
+}
+
+/* ---------- Textos, a la derecha del animal ---------- */
+
+.texto {
+  top: 50%;
+  left: 56%;
+  width: min(36rem, 42vw);
+  translate: 0 -50%;
+  font-size: 1.5rem;
+  font-weight: 500;
+  line-height: 1.45;
+}
+
+.texto h2 {
+  margin-bottom: 1.25rem;
+  font-family: var(--fuente-titulo), sans-serif;
+  font-size: clamp(4rem, 8vw, 8.75rem);
+  font-weight: 900;
+  line-height: 0.95;
+  white-space: nowrap;
+}
+
+.texto .frase {
+  margin-bottom: 1rem;
+  font-size: var(--letra-grande);
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.texto .consejo {
+  margin: 1.75rem 0 2rem;
+  font-weight: 700;
+}
+
+@keyframes aparecer {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .volver,
+  .volver svg,
+  .texto {
+    animation: none;
+    transition: none;
+  }
+}

@@ -15,6 +15,7 @@ export type EstadoLuz = {
 
 export type ConLuz = { luz: RefObject<EstadoLuz> };
 
+/** La luz apagada y al centro, del color que se pida. */
 export const luzInicial = (color: string): EstadoLuz => ({
   color: new THREE.Color(color),
   prendido: 0,

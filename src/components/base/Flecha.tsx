@@ -1,3 +1,4 @@
+/** Flecha dibujada en SVG. Apunta a la derecha, o a la izquierda con `izquierda`. */
 export default function Flecha({ izquierda = false }: { izquierda?: boolean }) {
   return (
     <svg

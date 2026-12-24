@@ -12,8 +12,32 @@ export type EstadoCarrusel = {
   sinMovimiento: boolean;
 };
 
+/**
+ * Qué tan rápido se abre y se cierra un animal.
+ *
+ * ? La usan `AnimalEnFila` y `EscenaCarrusel`, porque el animal y su luz tienen que moverse juntos.
+ */
+export const RAPIDEZ_ABRIR = 5;
+
+/** Cómo va la llegada desde la portada. La portada lo cambia en cada cuadro. */
+export type Entrada = {
+  /** `false` mientras la cámara sigue en el cuarto del estafador. */
+  adentro: boolean;
+  /** 0 el primer animal está al fondo, 1 ya llegó a su lugar. */
+  llega: number;
+  /** 0 el color llena la pantalla, 1 ya es un círculo. */
+  cierre: number;
+};
+export type ConEntrada = { entrada: RefObject<Entrada> };
+
+/** Sin portada, el carrusel empieza listo. */
+export const ENTRADA_LISTA: RefObject<Entrada> = {
+  current: { adentro: true, llega: 1, cierre: 1 },
+};
+
 export type ConEstado = { estado: RefObject<EstadoCarrusel> };
 
+/** Nada abierto y el cursor al centro. */
 export const estadoInicial = (): EstadoCarrusel => ({
   slider: null,
   abierto: null,

@@ -4,8 +4,9 @@ import { useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { circuloDe, type ConLuz } from "./luz";
-import { DISCO } from "./medidas";
+import { DISCO, vistaDe } from "./medidas";
 
+/** Pinta luz de teatro: centro más vivo y orilla que se desvanece. Al abrirse, color parejo. */
 const SOMBREADOR = {
   vertexShader: /* glsl */ `
     varying vec2 vUv;
@@ -18,7 +19,6 @@ const SOMBREADOR = {
     uniform float uApertura;
     varying vec2 vUv;
     void main() {
-      // Luz de teatro: centro más vivo y orilla que se desvanece. Al abrirse, color parejo.
       float d = length(vUv - 0.5) * 2.0;
       float orilla = 1.0 - smoothstep(0.8, 0.98, d);
       float centro = 1.0 - smoothstep(0.0, 0.95, d);
@@ -37,9 +37,9 @@ export default function Circulo({ luz }: ConLuz) {
     [],
   );
 
-  useFrame(({ viewport }) => {
+  useFrame(({ size }) => {
     if (!disco.current || !material.current) return;
-    const { x, y, escala } = circuloDe(luz.current, viewport.width);
+    const { x, y, escala } = circuloDe(luz.current, vistaDe(size).width);
     disco.current.position.set(x, y, DISCO.z);
     disco.current.scale.setScalar(escala);
     disco.current.visible = luz.current.prendido > 0.06;
