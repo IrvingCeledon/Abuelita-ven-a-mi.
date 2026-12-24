@@ -6,6 +6,7 @@ import * as THREE from "three";
 import { circuloDe, type ConLuz } from "./luz";
 import { DISCO, vistaDe } from "./medidas";
 
+/** Pinta luz de teatro: centro más vivo y orilla que se desvanece. Al abrirse, color parejo. */
 const SOMBREADOR = {
   vertexShader: /* glsl */ `
     varying vec2 vUv;
@@ -18,7 +19,6 @@ const SOMBREADOR = {
     uniform float uApertura;
     varying vec2 vUv;
     void main() {
-      // Luz de teatro: centro más vivo y orilla que se desvanece. Al abrirse, color parejo.
       float d = length(vUv - 0.5) * 2.0;
       float orilla = 1.0 - smoothstep(0.8, 0.98, d);
       float centro = 1.0 - smoothstep(0.0, 0.95, d);

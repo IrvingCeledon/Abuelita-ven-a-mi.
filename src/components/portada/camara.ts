@@ -1,7 +1,11 @@
 import * as THREE from "three";
 import { GUION, tramo } from "./guion";
 
-/** El escritorio está lejos del museo, detrás de la cámara: nunca se ven los dos a la vez. */
+/**
+ * A qué distancia del museo está el escritorio.
+ *
+ * ? Está detrás de la cámara del carrusel: así nunca se ven los dos cuartos a la vez.
+ */
 export const ESCRITORIO = 100;
 
 type Punto = [lado: number, altura: number, fondo: number];
@@ -22,7 +26,11 @@ const PARADAS: { nombre: string; camara: Punto; mira: Punto }[] = [
   { nombre: "vidrio", camara: [0, 2.53, 0.62], mira: [0, 2.47, 0.3] },
 ];
 
-/** Qué parte del camino, de 0 a 1, queda en el hombro. Ahí la cámara descansa para poder leer. */
+/**
+ * Qué parte del camino, de 0 a 1, queda en el hombro. Ahí la cámara descansa para poder leer.
+ *
+ * ! Busca la parada llamada "hombro": si le cambias el nombre, cámbialo aquí también.
+ */
 const HOMBRO = PARADAS.findIndex(({ nombre }) => nombre === "hombro") / (PARADAS.length - 1);
 /** Más de 1: arranca lento y llega rápido, para que se sienta que cruza el vidrio. */
 const ACELERACION = 1.7;
@@ -35,6 +43,11 @@ const MIRADA = curva(PARADAS.map(({ mira }) => mira));
 
 const objetivo = new THREE.Vector3();
 
+/**
+ * Pone la cámara donde le toca según el guion. La llama `EscenaPortada.tsx` en cada cuadro.
+ *
+ * Son dos viajes: primero {@link GUION}.rodear, hasta el hombro, y luego .acercarse, hasta el vidrio.
+ */
 export function moverCamara(camara: THREE.Camera, avance: number) {
   const alHombro = tramo(avance, GUION.rodear);
   const [empieza, termina] = GUION.acercarse;

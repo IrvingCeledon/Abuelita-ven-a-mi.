@@ -14,7 +14,8 @@ export type EstadoCarrusel = {
 
 /**
  * Qué tan rápido se abre y se cierra un animal.
- * La usan el animal y su luz: tienen que moverse juntos.
+ *
+ * ? La usan `AnimalEnFila` y `EscenaCarrusel`, porque el animal y su luz tienen que moverse juntos.
  */
 export const RAPIDEZ_ABRIR = 5;
 
@@ -36,6 +37,7 @@ export const ENTRADA_LISTA: RefObject<Entrada> = {
 
 export type ConEstado = { estado: RefObject<EstadoCarrusel> };
 
+/** Nada abierto y el cursor al centro. */
 export const estadoInicial = (): EstadoCarrusel => ({
   slider: null,
   abierto: null,

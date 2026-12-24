@@ -10,7 +10,11 @@ type Props = {
   ref: Ref<HTMLButtonElement>;
 };
 
-/** Los textos de un animal y su zona de clic. El animal en 3D está aparte, en `AnimalEnFila`. */
+/**
+ * Los textos de un animal y su zona de clic. El animal en 3D está aparte, en `AnimalEnFila.tsx`.
+ *
+ * ? Van separados porque el texto es HTML, para que lo lean los lectores de pantalla.
+ */
 export default function BotonAnimal({ animal, alCentro, onClick, ref }: Props) {
   return (
     <button

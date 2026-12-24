@@ -1,15 +1,20 @@
 import type { RefObject } from "react";
 
 /**
- * El guion de la portada: en qué momento del scroll pasa cada cosa.
- * 0 es arriba de todo, 1 es el final. Los pares son [empieza, termina].
+ * Cuando se cruza el vidrio. Es el número principal: al moverlo, se mueve lo que pasa cerca.
+ *
+ * ! Máximo 0.78, para que quepa lo que sigue.
  */
-
-/** Cuando se cruza el vidrio. Es el número principal: al moverlo, se mueve lo que pasa cerca. */
-const CRUCE = 0.74; // máximo 0.78, para que quepa lo que sigue
+const CRUCE = 0.74;
 /** Cuando la cámara deja el hombro y se lanza hacia la pantalla. */
 const DESPEGUE = 0.52;
 
+/**
+ * El guion de la portada: en qué momento del scroll pasa cada cosa.
+ * 0 es arriba de todo, 1 es el final. Los pares son [empieza, termina].
+ *
+ * Cada pieza pregunta por su parte con {@link tramo}.
+ */
 export const GUION = {
   // 1. De frente al estafador
   /** Hasta aquí se ve el título. */
@@ -32,7 +37,11 @@ export const GUION = {
   saleVidrio: [CRUCE + 0.01, CRUCE + 0.11],
   /** El brillo diagonal que recorre el vidrio. */
   reflejo: [CRUCE - 0.1, CRUCE + 0.1],
-  /** La pantalla se llena de color. Tiene que terminar antes del cruce, para que no se note. */
+  /**
+   * La pantalla se llena de color.
+   *
+   * ! Tiene que terminar antes del cruce, o se nota el salto.
+   */
   llenarPantalla: [CRUCE - 0.12, CRUCE - 0.01],
   /** La cámara salta del cuarto al museo. */
   cruce: CRUCE,
@@ -46,11 +55,14 @@ export const GUION = {
   carruselListo: CRUCE + 0.21,
 } as const;
 
-/** Con movimiento reducido no hay viaje: el scroll cambia entre tres fotos fijas del guion. */
+/**
+ * Con movimiento reducido no hay viaje: el scroll cambia entre tres fotos fijas del guion.
+ * 0 es de frente, 0.48 sobre el hombro y 1 el carrusel.
+ */
 export function enFotos(avance: number) {
-  if (avance < 0.3) return 0; // de frente
-  if (avance < 0.7) return 0.48; // sobre el hombro
-  return 1; // carrusel
+  if (avance < 0.3) return 0;
+  if (avance < 0.7) return 0.48;
+  return 1;
 }
 
 /** Qué tanto va un pedazo del guion: 0 antes, 1 después, y en medio sube suave. */

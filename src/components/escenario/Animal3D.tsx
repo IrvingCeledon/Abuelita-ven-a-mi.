@@ -19,6 +19,7 @@ export type ControlAnimal = {
   saludos: number;
 };
 
+/** El pedido normal: con color, en movimiento y con sombra. */
 export const controlInicial = (): ControlAnimal => ({
   brillo: 1,
   ritmo: 1,
@@ -26,7 +27,20 @@ export const controlInicial = (): ControlAnimal => ({
   saludos: 0,
 });
 
+/** Un material y su color original, para poder oscurecerlo y regresarlo. */
 type Piel = { material: THREE.MeshStandardMaterial; base: THREE.Color };
+
+/**
+ * Le quita el prefijo a los nombres: "Armature|Frog_Idle" queda como "Frog_Idle".
+ * Así coinciden con `reposo` y `llegada` de `src/datos/animales.ts`.
+ */
+function nombrarClips(animaciones: THREE.AnimationClip[]) {
+  return animaciones.map((clip) => {
+    const copia = clip.clone();
+    copia.name = clip.name.split("|").pop() ?? clip.name;
+    return copia;
+  });
+}
 
 /**
  * Copia el modelo para poder usar el mismo animal en varios lugares a la vez,
@@ -57,11 +71,17 @@ function copiar(original: THREE.Object3D) {
   return { cuerpo, mallas, pieles };
 }
 
+/** Prende o apaga la sombra de todas las partes del modelo. */
 function ponerSombra(mallas: THREE.Mesh[], sombra: boolean) {
   for (const malla of mallas) malla.castShadow = sombra;
 }
 
-/** Un animal animado. Solo se encarga del modelo: el lugar y el tamaño los pone quien lo usa. */
+/**
+ * Un animal animado. Solo se encarga del modelo: el lugar y el tamaño los pone quien lo usa.
+ *
+ * - `animal`: cuál, de `src/datos/animales.ts`.
+ * - `control`: opcional, para cambiarle el brillo o el ritmo. Ver {@link ControlAnimal}.
+ */
 export default function Animal3D({
   animal,
   control,
@@ -75,18 +95,10 @@ export default function Animal3D({
   const sinMovimiento = useSinMovimiento();
   const { scene, animations } = useGLTF(animal.modelo, false);
   const { cuerpo, mallas, pieles } = useMemo(() => copiar(scene), [scene]);
-  const clips = useMemo(
-    () =>
-      animations.map((clip) => {
-        // En el archivo se llaman "Armature|Frog_Idle": se queda la última parte.
-        const copia = clip.clone();
-        copia.name = clip.name.split("|").pop() ?? clip.name;
-        return copia;
-      }),
-    [animations],
-  );
+  const clips = useMemo(() => nombrarClips(animations), [animations]);
   const { actions, mixer } = useAnimations(clips, raiz);
 
+  /** Deja al animal en reposo, y lo regresa a reposo cuando termina de saludar. */
   useEffect(() => {
     const reposo = actions[animal.reposo];
     const llegada = actions[animal.llegada];
@@ -104,6 +116,7 @@ export default function Animal3D({
     };
   }, [actions, animal.llegada, animal.reposo, mixer]);
 
+  /** En cada cuadro cumple lo que pide `control`: brillo, sombra, ritmo y saludo. */
   useFrame(() => {
     const pedido = (control ?? propio).current;
     for (const { material, base } of pieles)

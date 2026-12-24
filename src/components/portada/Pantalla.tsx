@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, type RefObject } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { GUION, tramo, type ConViaje } from "./guion";
 
+/** El mensaje. Es el mismo engaño de la avispa, el primer animal del carrusel. */
 const LINEAS = [
   "Hi grandma, it's me.",
   "I had an accident.",
@@ -19,6 +20,11 @@ const ALTO = 800;
 const TEXTO = { letra: 74, izquierda: 70, primeraLinea: 190, entreLineas: 145 };
 const CURSOR = { separacion: 8, sube: 58, ancho: 36, alto: 70 };
 
+/**
+ * Pinta la pantalla: el texto sobre fondo oscuro y, con `uLleno`, todo de un color.
+ *
+ * ? Los puntitos solo aparecen de cerca. De lejos no caben en un pixel y harían manchas.
+ */
 const SOMBREADOR = {
   vertexShader: /* glsl */ `
     varying vec2 vUv;
@@ -36,7 +42,6 @@ const SOMBREADOR = {
       float orilla = 1.0 - 0.5 * smoothstep(0.2, 0.75, length(vUv - 0.5));
       vec3 color = uColor * (0.1 + letra * 1.1) * orilla;
 
-      // Los puntitos de la pantalla: solo existen de cerca, cuando ya caben en un pixel.
       vec2 celda = vUv * vec2(150.0, 118.0);
       float detalle = 1.0 - smoothstep(0.15, 0.5, max(fwidth(celda.x), fwidth(celda.y)));
       vec2 q = abs(fract(celda) - 0.5) * 2.0;
@@ -48,6 +53,7 @@ const SOMBREADOR = {
     }`,
 };
 
+/** Dibuja las primeras `letras` del mensaje y pone el cursor donde va escribiendo. */
 function escribir(lienzo: HTMLCanvasElement, letras: number) {
   const pincel = lienzo.getContext("2d");
   if (!pincel) return;
@@ -60,7 +66,6 @@ function escribir(lienzo: HTMLCanvasElement, letras: number) {
     const visto = linea.slice(0, Math.max(0, quedan));
     const y = TEXTO.primeraLinea + i * TEXTO.entreLineas;
     pincel.fillText(visto, TEXTO.izquierda, y);
-    // El cursor va en la línea que se está escribiendo.
     const aqui = quedan >= 0 && (quedan < linea.length || i === LINEAS.length - 1);
     if (aqui) {
       const x = TEXTO.izquierda + pincel.measureText(visto).width + CURSOR.separacion;
@@ -71,11 +76,31 @@ function escribir(lienzo: HTMLCanvasElement, letras: number) {
   }
 }
 
-/** La pantalla de la compu: escribe el mensaje y, al acercarse, se llena de color. */
+/**
+ * Cuántas letras ya deben verse. Escribe a su ritmo, desde que la cámara llega a la pantalla.
+ *
+ * - `ahora`: el reloj de la escena, en segundos.
+ * - `inicio`: en qué segundo empezó, o `null` si aún no. Se borra al subir hasta arriba.
+ *
+ * ? Quien baja rápido no alcanza a leer: `porScroll` completa el mensaje antes de cruzar el vidrio.
+ */
+function contarLetras(avance: number, ahora: number, inicio: RefObject<number | null>) {
+  if (avance < GUION.borrarMensaje) inicio.current = null;
+  else if (avance > GUION.escribirMensaje) inicio.current ??= ahora;
+  const porTiempo = inicio.current === null ? 0 : (ahora - inicio.current) * LETRAS_POR_SEGUNDO;
+  const porScroll = tramo(avance, GUION.completarMensaje) * TOTAL;
+  return Math.floor(THREE.MathUtils.clamp(Math.max(porTiempo, porScroll), 0, TOTAL));
+}
+
+/**
+ * La pantalla de la compu: escribe el mensaje y, al acercarse, se llena de color.
+ * Va dentro de `Escritorio.tsx`.
+ *
+ * ! Sus medidas son las de la pantalla de `Computer.glb`. Si cambias el modelo, cámbialas.
+ */
 export default function Pantalla({ viaje, color }: ConViaje & { color: string }) {
   const material = useRef<THREE.ShaderMaterial>(null);
   const escritas = useRef(-1);
-  /** En qué segundo empezó a escribir, o null si la pantalla aún no se ve. */
   const inicio = useRef<number | null>(null);
   const textura = useMemo(() => {
     const lienzo = document.createElement("canvas");
@@ -95,29 +120,20 @@ export default function Pantalla({ viaje, color }: ConViaje & { color: string })
     [textura, color],
   );
 
+  /** Solo vuelve a dibujar el texto cuando hay una letra nueva. */
   useFrame(({ clock }) => {
     if (!material.current) return;
     const { avance, sinMovimiento } = viaje.current;
     const { uTexto, uLleno } = material.current.uniforms;
     uLleno.value = tramo(avance, GUION.llenarPantalla);
 
-    // Empieza cuando la cámara ya ve la pantalla. Si se regresa al inicio, vuelve a empezar.
-    if (avance < GUION.borrarMensaje) inicio.current = null;
-    else if (avance > GUION.escribirMensaje) inicio.current ??= clock.elapsedTime;
-    const porTiempo =
-      inicio.current === null ? 0 : (clock.elapsedTime - inicio.current) * LETRAS_POR_SEGUNDO;
-    // Si alguien baja rápido, se completa antes de cruzar el vidrio.
-    const porScroll = tramo(avance, GUION.completarMensaje) * TOTAL;
-    const letras = sinMovimiento
-      ? TOTAL
-      : Math.floor(THREE.MathUtils.clamp(Math.max(porTiempo, porScroll), 0, TOTAL));
+    const letras = sinMovimiento ? TOTAL : contarLetras(avance, clock.elapsedTime, inicio);
     if (letras === escritas.current) return;
     escritas.current = letras;
     escribir(uTexto.value.image, letras);
     uTexto.value.needsUpdate = true;
   });
 
-  // Medidas de la pantalla dentro de `Computer.glb`.
   return (
     <mesh position={[-0.001, 0.0514, 0.0186]} rotation-x={-0.137}>
       <planeGeometry args={[0.0374, 0.0296]} />

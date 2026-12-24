@@ -22,41 +22,52 @@ type Props = {
   children?: ReactNode;
 };
 
-/** Los textos, las flechas y qué animal está abierto. Todo lo 3D está en `EscenaCarrusel`. */
+/**
+ * Los textos, las flechas y qué animal está abierto.
+ *
+ * - Lo 3D está en `EscenaCarrusel.tsx`.
+ * - El arrastre está en {@link useCarrete}.
+ * - Si `listo` pasa a `false` (se subió a la portada), el animal abierto se cierra.
+ *
+ * ? La pregunta es `h2` cuando hay portada, porque una página lleva un solo `h1` y ese es el suyo.
+ */
 export default function Carrusel({ entrada, listo = true, children }: Props) {
-  // Una página lleva un solo h1. Si hay portada, ese ya es el suyo.
   const Titulo = entrada ? "h2" : "h1";
   const pista = useRef<HTMLDivElement>(null);
   const botones = useRef<(HTMLButtonElement | null)[]>([]);
   const [centro, setCentro] = useState(0);
   const [abierto, setAbierto] = useState<number | null>(null);
   const carrete = useCarrete(pista, setCentro, listo);
-  // Si se sube de vuelta a la portada, se cierra el animal.
   if (!listo && abierto !== null) setAbierto(null);
   const hayAbierto = abierto !== null;
 
+  /** Abre la explicación de un animal. */
   const abrir = (indice: number) => {
     carrete.marcarAbierto(indice);
     setAbierto(indice);
   };
 
+  /** Cierra la explicación y regresa el teclado al animal que estaba abierto. */
   const cerrar = () => {
     carrete.marcarAbierto(null);
     setAbierto(null);
-    // El teclado regresa al animal que estaba abierto.
     if (hayAbierto)
       requestAnimationFrame(() => botones.current[abierto]?.focus({ preventScroll: true }));
   };
 
-  /** El del centro se abre; los de los lados se van al centro. */
+  /**
+   * Clic en un animal: el del centro se abre; los de los lados se van al centro.
+   *
+   * ? Al soltar después de arrastrar, el navegador también manda un clic: ese se ignora.
+   */
   const alTocar = (e: React.MouseEvent, indice: number) => {
-    // Al soltar después de arrastrar, el navegador también manda un clic: ese no cuenta.
     const conTeclado = e.detail === 0;
     if (!conTeclado && carrete.huboArrastre()) return;
     if (indice === centro) abrir(indice);
     else carrete.irA(indice);
   };
 
+  /** Flechas para cambiar de animal y Escape para cerrar. */
   const alTeclear = (e: React.KeyboardEvent) => {
     if (hayAbierto) {
       if (e.key === "Escape") cerrar();

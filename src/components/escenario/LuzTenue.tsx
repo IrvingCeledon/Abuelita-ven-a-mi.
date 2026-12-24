@@ -8,7 +8,11 @@ const CIELO = 0.13;
 const FRENTE = 0.5;
 const ATRAS = 1.3;
 
-/** La luz general del cuarto: dibuja a los animales en penumbra. `fuerza` la baja o la sube. */
+/**
+ * La luz general del cuarto: dibuja a los animales en penumbra. `fuerza` la baja o la sube.
+ *
+ * ? Las dos direccionales van casi horizontales para que marquen solo la orilla del animal.
+ */
 export default function LuzTenue({ fuerza }: { fuerza?: RefObject<number> }) {
   const cielo = useRef<THREE.HemisphereLight>(null);
   const frente = useRef<THREE.DirectionalLight>(null);
@@ -24,7 +28,6 @@ export default function LuzTenue({ fuerza }: { fuerza?: RefObject<number> }) {
   return (
     <>
       <hemisphereLight ref={cielo} args={["#FFF3DC", "#3A2E26", CIELO]} />
-      {/* Casi horizontales. */}
       <directionalLight ref={frente} position={[-4, 1, 10]} intensity={FRENTE} color="#FFE9C9" />
       <directionalLight ref={atras} position={[0, 1.2, -10]} intensity={ATRAS} color="#FFE9C9" />
     </>

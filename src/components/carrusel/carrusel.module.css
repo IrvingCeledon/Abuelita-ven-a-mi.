@@ -1,6 +1,9 @@
-/* La pantalla del carrusel. Los textos de cada animal están en `botonAnimal.module.css`. */
+/*
+ * La pantalla del carrusel. Los textos de cada animal están en `botonAnimal.module.css`.
+ *
+ * ! `--paso` es la separación entre animales. También está en `AnimalEnFila.tsx`, como PASO.
+ */
 .seccion {
-  /* Separación entre animales. También está en `AnimalEnFila.tsx`, como PASO. */
   --paso: 32svh;
   position: relative;
   height: 100svh;

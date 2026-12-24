@@ -48,3 +48,17 @@ vez. Un `ref` es una caja: uno escribe, los demás leen, y la página no se ente
 | `entrada` | `EscenaPortada`  | Si ya estamos en el museo y si ya llegó la avispa |
 | `estado`  | `useCarrete`     | Qué animal está al centro o abierto, y el cursor  |
 | `luz`     | `EscenaCarrusel` | Color de la luz, y si está prendida o abierta     |
+
+## Cómo se escriben los comentarios
+
+Van en un bloque **arriba** de cada función, no en cada línea. Primero qué hace y luego con qué se
+conecta. Con `{@link nombre}` se puede dar clic para ir ahí. Si una función necesita comentarios
+adentro para entenderse, conviene partirla en dos.
+
+Los colores son de la extensión **Better Comments**:
+
+| Marca  | Color   | Para qué                                      |
+| ------ | ------- | --------------------------------------------- |
+| `!`    | Rojo    | Cuidado: si lo cambias sin más, algo se rompe |
+| `?`    | Azul    | Por qué está hecho así                        |
+| `TODO` | Naranja | Falta hacerlo                                 |

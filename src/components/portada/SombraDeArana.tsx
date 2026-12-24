@@ -7,6 +7,7 @@ import { ANIMALES } from "@/datos/animales";
 
 const ARANA = ANIMALES.find(({ id }) => id === "arana")!;
 
+/** Pinta el círculo de luz de la pared, con la orilla desvanecida. */
 const LUZ_PARED = {
   vertexShader: /* glsl */ `
     varying vec2 vUv;
@@ -24,7 +25,11 @@ const LUZ_PARED = {
     }`,
 };
 
-/** No es una sombra de verdad: es la araña en negro y aplastada contra la pared. */
+/**
+ * La sombra gigante detrás del estafador.
+ *
+ * ? No es una sombra de verdad: es la araña en negro y aplastada contra la pared.
+ */
 export default function SombraDeArana({ color }: { color: string }) {
   const control = useRef({ ...controlInicial(), brillo: 0, ritmo: 0.6, sombra: false });
   const uniforms = useMemo(() => ({ uColor: { value: new THREE.Color(color) } }), [color]);

@@ -14,11 +14,14 @@ const ASIENTO: [number, number, number] = [0, -0.57, 1.85];
 const TECLEO = { rapidez: 13, fuerza: 0.22 };
 const CABEZA = { asiente: 0.03, voltea: 0.06 };
 
-/** El estafador sentado. Teclea y mueve un poco la cabeza. */
+/**
+ * El estafador sentado. El modelo ya viene sentado; aquí solo se mueven sus huesos.
+ */
 export default function Estafador({ viaje }: ConViaje) {
   const { scene } = useGLTF(MODELO, false);
   const { cuerpo, manos, cabeza } = useMemo(() => {
     const copia = copiarMate(scene);
+    /** Busca un hueso y guarda su posición original, para moverlo a partir de ella. */
     const hueso = (nombre: string) => {
       const objeto = copia.getObjectByName(nombre);
       return objeto && { objeto, base: objeto.quaternion.clone() };
@@ -28,12 +31,16 @@ export default function Estafador({ viaje }: ConViaje) {
   const giro = useRef(new THREE.Quaternion());
   const angulo = useRef(new THREE.Euler());
 
+  /**
+   * Teclea y mueve un poco la cabeza.
+   *
+   * ? Cada mano lleva su propio ritmo, para que no suban juntas.
+   */
   useFrame(({ clock }) => {
     if (viaje.current.sinMovimiento) return;
     const t = clock.elapsedTime;
     manos.forEach((mano, i) => {
       if (!mano) return;
-      // Cada mano lleva su propio ritmo, para que no suban juntas.
       const ritmo = t * (TECLEO.rapidez + i * 2.3) + i * 2;
       const golpe = Math.max(0, Math.sin(ritmo)) * TECLEO.fuerza;
       angulo.current.set(golpe, 0, golpe * 0.4);

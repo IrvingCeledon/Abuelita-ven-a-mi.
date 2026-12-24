@@ -11,7 +11,13 @@ import { GUION, type Viaje } from "./guion";
 
 const EscenaPortada = dynamic(() => import("./EscenaPortada"), { ssr: false });
 
-/** Portada y carrusel en una sola escena: se entra al museo por la pantalla del estafador. */
+/**
+ * La página de inicio: portada y carrusel en una sola escena.
+ * Se entra al museo por la pantalla del estafador, y el scroll mueve todo.
+ *
+ * - Pone el título y decide en qué `momento` vamos.
+ * - Lo 3D está en `EscenaPortada.tsx`, y los tiempos en {@link GUION}.
+ */
 export default function Portada() {
   const seccion = useRef<HTMLDivElement>(null);
   const viaje = useRef<Viaje>({ avance: -1, sinMovimiento: false });
@@ -19,6 +25,7 @@ export default function Portada() {
   const sinMovimiento = useSinMovimiento();
   const [momento, setMomento] = useState<"inicio" | "viaje" | "carrusel">("inicio");
 
+  /** Con cada scroll revisa si toca ver el título, el viaje o el carrusel. */
   useEffect(() => {
     const alBajar = () => {
       if (!seccion.current) return;

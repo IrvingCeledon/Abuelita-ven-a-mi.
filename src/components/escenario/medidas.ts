@@ -2,11 +2,16 @@ import * as THREE from "three";
 
 /**
  * En qué orden corre cada `useFrame`: del número menor al mayor. Los que no dicen nada van en 0.
- * Cada uno necesita lo que calculó el anterior.
+ *
+ * ! No los cambies de orden: cada uno necesita lo que calculó el anterior.
  */
 export const ORDEN = { portada: -2, carrusel: -1, dibujar: 1 };
 
-/** El negro del cuarto. Es el mismo `--negro` de `globals.css`: si cambia uno, cambia el otro. */
+/**
+ * El negro del cuarto.
+ *
+ * ! Es el mismo `--negro` de `globals.css`: si cambias uno, cambia el otro.
+ */
 export const NEGRO = new THREE.Color("#0F0C0A");
 /** Distancia de la cámara al animal del centro. */
 export const CAMARA = 19.8;
@@ -23,7 +28,13 @@ export function vistaDe(size: { width: number; height: number }) {
   return { height, width: (height * size.width) / Math.max(1, size.height) };
 }
 
-/** Se acerca poco a poco a `meta`. Sin movimiento, llega de inmediato. */
+/**
+ * Acerca un número poco a poco a `meta`. Se llama en cada cuadro.
+ *
+ * - `rapidez`: más alto, llega antes.
+ * - `delta`: segundos desde el cuadro anterior. Hace que vaya igual en compus lentas y rápidas.
+ * - `sinMovimiento`: con `true`, llega de inmediato.
+ */
 export function suavizar(
   actual: number,
   meta: number,

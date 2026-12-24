@@ -5,7 +5,11 @@ import { Canvas } from "@react-three/fiber";
 import LuzTenue from "./LuzTenue";
 import { CAMARA, VISTA } from "./medidas";
 
-/** El lienzo 3D con su cámara y una luz tenue. Se detiene solo cuando no está a la vista. */
+/**
+ * El lienzo 3D con su cámara y una luz tenue. Todo lo 3D va adentro.
+ *
+ * ? Se detiene solo cuando no está a la vista, para no gastar batería.
+ */
 export default function Lienzo({
   children,
   luzTenue,

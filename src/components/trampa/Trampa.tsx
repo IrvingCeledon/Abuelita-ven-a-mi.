@@ -8,8 +8,11 @@ type Props = {
 };
 
 /**
- * PROVISIONAL: aquí va el juego "Encuentra la trampa".
- * El carrusel ya lo abre así; se puede cambiar todo lo de adentro sin tocar el carrusel.
+ * TODO: aquí va el juego "Encuentra la trampa".
+ *
+ * Lo abre `Detalle.tsx`. Se puede cambiar todo lo de adentro sin tocar el carrusel.
+ *
+ * ! No cambies los nombres de `animal` y `alTerminar`: así lo llama el carrusel.
  */
 export default function Trampa({ animal, alTerminar }: Props) {
   const nombre = ANIMALES.find(({ id }) => id === animal)?.nombre;

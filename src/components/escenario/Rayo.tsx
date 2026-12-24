@@ -5,6 +5,7 @@ import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import type { ConLuz } from "./luz";
 
+/** Pinta el rayo más fuerte arriba y al centro, y se desvanece hacia abajo y a los lados. */
 const SOMBREADOR = {
   vertexShader: /* glsl */ `
     varying float vAltura;
