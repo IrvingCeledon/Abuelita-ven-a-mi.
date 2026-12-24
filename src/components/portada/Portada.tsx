@@ -9,7 +9,7 @@ import type { Entrada } from "@/components/carrusel/estado";
 import estilos from "./portada.module.css";
 import { GUION, type Viaje } from "./guion";
 
-const Escena = dynamic(() => import("./Escena"), { ssr: false });
+const EscenaPortada = dynamic(() => import("./EscenaPortada"), { ssr: false });
 
 /** Portada y carrusel en una sola escena: se entra al museo por la pantalla del estafador. */
 export default function Portada() {
@@ -41,7 +41,12 @@ export default function Portada() {
     <div ref={seccion} className={estilos.seccion}>
       <div className={estilos.vista}>
         <Carrusel entrada={entrada} listo={momento === "carrusel"}>
-          <Escena seccion={seccion} viaje={viaje} entrada={entrada} sinMovimiento={sinMovimiento} />
+          <EscenaPortada
+            seccion={seccion}
+            viaje={viaje}
+            entrada={entrada}
+            sinMovimiento={sinMovimiento}
+          />
         </Carrusel>
         <div className={estilos.inicio} data-visible={momento === "inicio"}>
           <Marca />

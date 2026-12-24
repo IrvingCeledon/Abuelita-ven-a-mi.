@@ -17,14 +17,15 @@ import {
   type Entrada,
   type EstadoCarrusel,
 } from "./estado";
-import Pieza, { ladoAbierto } from "./Pieza";
+import AnimalEnFila, { ladoAbierto } from "./AnimalEnFila";
 
 /** Luz tenue en el cuarto del estafador: ahí casi todo lo alumbra su pantalla. */
 const TENUE_PORTADA = 0.16;
 /** Qué tan rápido prende y apaga el foco al cambiar de animal. */
 const RAPIDEZ_FOCO = 12;
 
-export default function Escena({
+/** El 3D del carrusel. La portada mete aquí el suyo, como `children`. */
+export default function EscenaCarrusel({
   estado,
   entrada,
   children,
@@ -38,7 +39,7 @@ export default function Escena({
       <Foco luz={luz} />
       {ANIMALES.map((animal, indice) => (
         <Suspense key={animal.id} fallback={null}>
-          <Pieza animal={animal} indice={indice} estado={estado} entrada={entrada} />
+          <AnimalEnFila animal={animal} indice={indice} estado={estado} entrada={entrada} />
         </Suspense>
       ))}
     </Lienzo>

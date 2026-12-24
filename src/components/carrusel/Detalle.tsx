@@ -3,7 +3,7 @@ import Boton from "@/components/base/Boton";
 import Flecha from "@/components/base/Flecha";
 import Trampa from "@/components/trampa/Trampa";
 import type { Animal } from "@/datos/animales";
-import estilos from "./carrusel.module.css";
+import estilos from "./detalle.module.css";
 
 /** La explicación de un animal y, desde ahí, su juego. Al cambiar, el teclado queda en regresar. */
 export default function Detalle({ animal, alCerrar }: { animal: Animal; alCerrar: () => void }) {
@@ -13,7 +13,7 @@ export default function Detalle({ animal, alCerrar }: { animal: Animal; alCerrar
   useEffect(() => volver.current?.focus({ preventScroll: true }), [jugando]);
 
   return (
-    <div className={estilos.abierto} role="group" aria-labelledby="animal-elegido">
+    <div className={estilos.detalle} role="group" aria-labelledby="animal-elegido">
       {/* Regresa un paso: del juego a la explicación, y de la explicación al carrusel. */}
       <button
         ref={volver}
@@ -24,7 +24,7 @@ export default function Detalle({ animal, alCerrar }: { animal: Animal; alCerrar
         <Flecha izquierda />
         Back
       </button>
-      <div key={String(jugando)} className={estilos.detalle}>
+      <div key={String(jugando)} className={estilos.texto}>
         {jugando ? (
           <Trampa animal={animal.id} alTerminar={alCerrar} />
         ) : (

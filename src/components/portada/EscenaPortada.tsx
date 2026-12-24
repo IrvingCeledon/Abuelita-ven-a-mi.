@@ -18,7 +18,7 @@ type Props = ConViaje &
   ConEntrada & { seccion: RefObject<HTMLElement | null>; sinMovimiento: boolean };
 
 /** Lo que la portada agrega a la escena del carrusel. Es una sola escena para los dos. */
-export default function Escena(props: Props) {
+export default function EscenaPortada(props: Props) {
   return (
     <>
       <Director {...props} />

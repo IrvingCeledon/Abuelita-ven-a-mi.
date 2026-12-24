@@ -1,0 +1,101 @@
+/* Una columna invisible de arriba a abajo: el nombre va arriba y lo demás abajo. */
+.boton {
+  position: relative;
+  display: flex;
+  flex: 0 0 var(--paso);
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 0;
+  padding-bottom: 2svh;
+  text-align: center;
+  white-space: nowrap;
+}
+
+/* ---------- Textos ---------- */
+
+.nombre {
+  position: absolute;
+  top: 6.6svh;
+  left: 50%;
+  translate: -50% 0;
+  font-family: var(--fuente-titulo), sans-serif;
+  font-size: 8svh;
+  font-weight: 900;
+  line-height: 1;
+}
+
+/* Todo en un renglón: abajo del charco de luz solo cabe uno. */
+.pie {
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+}
+
+.engano {
+  font-size: max(var(--letra), 3svh);
+  font-weight: 700;
+}
+
+/* Del color de su luz: al tocarlo, ese mismo color llena la pantalla. */
+.abrir {
+  padding: 0.65em 1.5em;
+  border-radius: 99rem;
+  background: var(--color);
+  color: var(--negro);
+  font-size: var(--letra-chica);
+  font-weight: 700;
+  line-height: 1.2;
+  transition: transform 0.2s var(--salida);
+}
+
+/* ---------- Solo se ven los textos del animal del centro ---------- */
+
+.nombre,
+.pie {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s;
+}
+
+.boton[data-centro="true"] :is(.nombre, .pie) {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* Su zona de clic es más ancha, para cubrir al animal completo. */
+.boton[data-centro="true"] {
+  z-index: 1;
+}
+
+.boton[data-centro="true"]::before {
+  content: "";
+  position: absolute;
+  inset: 0 -6svh;
+}
+
+/* ---------- Mouse y teclado ---------- */
+
+@media (hover: hover) {
+  .boton:hover .abrir {
+    transform: scale(1.05);
+  }
+}
+
+.boton:active .abrir {
+  transform: scale(0.97);
+}
+
+.boton:focus-visible {
+  outline-offset: -0.75rem;
+}
+
+/* En el del centro, el contorno del teclado rodea solo "See how it works". */
+.boton[data-centro="true"]:focus-visible {
+  outline: none;
+}
+
+.boton[data-centro="true"]:focus-visible .abrir {
+  outline: 3px solid var(--crema);
+  outline-offset: 4px;
+}
