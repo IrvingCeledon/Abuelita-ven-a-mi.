@@ -9,6 +9,7 @@ Se lee de arriba a abajo. Cada carpeta es una parte del recorrido.
 | `portada/`   | El estafador en su compu, y el viaje de la cámara hasta el carrusel |
 | `carrusel/`  | Los cinco animales y la explicación de cada uno                     |
 | `trampa/`    | El juego. Por ahora es provisional                                  |
+| `footer/`    | Un piso a oscuras: el cursor es la lámpara y la serpiente la sigue  |
 
 ## Quién usa a quién
 
@@ -30,6 +31,9 @@ Portada y carrusel comparten **una sola escena 3D**. Por eso no hay corte entre 
 | Qué                                  | Dónde                              |
 | ------------------------------------ | ---------------------------------- |
 | Textos y colores de los animales     | `src/datos/animales.ts`            |
+| Nombres y enlaces del footer         | `src/datos/equipo.ts`              |
+| Cómo se mueve la serpiente           | `footer/movimiento.ts`             |
+| El tamaño de la luz del footer       | `footer/lampara.ts`                |
 | Colores, tamaños de letra y márgenes | `src/app/globals.css`              |
 | Cuándo pasa algo en la portada       | `portada/guion.ts`                 |
 | Por dónde pasa la cámara             | `portada/camara.ts`                |

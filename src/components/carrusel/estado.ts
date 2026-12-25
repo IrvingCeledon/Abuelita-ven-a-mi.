@@ -21,6 +21,12 @@ export const RAPIDEZ_ABRIR = 5;
 
 /** Cómo va la llegada desde la portada. La portada lo cambia en cada cuadro. */
 export type Entrada = {
+  /**
+   * `false` hasta que la portada pone la cámara en su lugar.
+   *
+   * ! La portada se descarga aparte. Sin esto, al cargar la página se alcanza a ver la avispa.
+   */
+  camaraLista: boolean;
   /** `false` mientras la cámara sigue en el cuarto del estafador. */
   adentro: boolean;
   /** 0 el primer animal está al fondo, 1 ya llegó a su lugar. */
@@ -32,7 +38,7 @@ export type ConEntrada = { entrada: RefObject<Entrada> };
 
 /** Sin portada, el carrusel empieza listo. */
 export const ENTRADA_LISTA: RefObject<Entrada> = {
-  current: { adentro: true, llega: 1, cierre: 1 },
+  current: { camaraLista: true, adentro: true, llega: 1, cierre: 1 },
 };
 
 export type ConEstado = { estado: RefObject<EstadoCarrusel> };

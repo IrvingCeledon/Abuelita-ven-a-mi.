@@ -22,6 +22,22 @@
   pointer-events: none;
 }
 
+/* El piso se pierde en lo oscuro, para que no se corte de golpe con lo que sigue abajo. */
+.lienzo::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 26svh;
+  background: linear-gradient(transparent, var(--negro) 96%);
+  transition: opacity 0.4s;
+}
+
+/* Al abrir un animal, su color llena toda la pantalla: ahí no va. */
+.seccion[data-listo="false"] .lienzo::after,
+.seccion[data-abierto="true"] .lienzo::after {
+  opacity: 0;
+}
+
 .controles {
   transition: opacity 0.2s;
 }

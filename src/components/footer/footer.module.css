@@ -1,0 +1,109 @@
+/* El orden de las capas está explicado en `Footer.tsx`. */
+.footer {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+
+.serpiente,
+.claras,
+.oscuras {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+/* Arriba se desvanece, para que la luz no se corte de golpe contra lo de arriba. */
+.serpiente {
+  mask-image: linear-gradient(transparent, #000 7rem);
+}
+
+.oscuras {
+  color: var(--negro);
+  /* Escondidas hasta que la lámpara prenda. */
+  clip-path: inset(100%);
+}
+
+.reales {
+  position: relative;
+  color: transparent;
+}
+
+.textos {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 4rem;
+  /* Poco más de media pantalla: es un cierre, no otra sección. */
+  min-height: max(68svh, 34rem);
+  padding: 7rem var(--margen-x) var(--margen-y);
+  font-size: var(--letra-chica);
+  line-height: 1.4;
+}
+
+/* Reparte sus cosas a los dos lados. El centro queda libre para la serpiente. */
+.fila {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem 4rem;
+}
+
+.fila > p {
+  max-width: 34rem;
+}
+
+.consejo {
+  font-family: var(--fuente-titulo), sans-serif;
+  font-size: clamp(2.25rem, 3.8vw, 4.5rem);
+  font-weight: 900;
+  line-height: 1;
+}
+
+.abajo {
+  display: grid;
+  gap: 2.5rem;
+}
+
+.nombre {
+  font-family: var(--fuente-titulo), sans-serif;
+  font-size: clamp(3rem, 5.8vw, 7rem);
+  line-height: 1.1;
+}
+
+/* ---------- Enlaces ---------- */
+
+.enlace {
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.25em;
+}
+
+.nombre .enlace {
+  font-weight: 900;
+  text-decoration-thickness: 4px;
+  text-underline-offset: 0.14em;
+}
+
+.enlace[data-activo="true"] {
+  text-decoration-thickness: 5px;
+}
+
+.nombre .enlace[data-activo="true"] {
+  text-decoration-thickness: 10px;
+}
+
+.enlace:focus-visible {
+  outline: 3px solid var(--foco);
+  outline-offset: 4px;
+}
+
+@media (max-width: 48rem) {
+  .textos {
+    --margen-x: 1.5rem;
+  }
+}

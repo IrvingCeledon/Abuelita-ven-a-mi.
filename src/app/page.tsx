@@ -1,6 +1,18 @@
-import { redirect } from "next/navigation";
+import Footer from "@/components/footer/Footer";
+import Portada from "@/components/portada/Portada";
 
-/** Por ahora lleva a la portada, que sigue con el carrusel. Aquí se van a unir la portada y las demás secciones. */
+/**
+ * La página principal, de arriba a abajo. `Portada` ya trae adentro el carrusel.
+ *
+ * TODO: poner las vitrinas entre la portada y el footer, dentro de `main`.
+ */
 export default function Inicio() {
-  redirect("/portada");
+  return (
+    <>
+      <main>
+        <Portada />
+      </main>
+      <Footer />
+    </>
+  );
 }
