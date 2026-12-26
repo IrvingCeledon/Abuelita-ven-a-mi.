@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type CSSProperties } from "react";
 import type { OpcionRespuesta, TipoOpcion } from "@/datos/mensajes";
 import type { EstadoAlerta } from "./estadoTrampa";
 import estilos from "./trampa.module.css";
@@ -17,6 +17,9 @@ export type BurbujaChat = {
 type Props = {
   contacto: string;
   subtitulo: string;
+  avatar?: string;
+  horaBarra?: string;
+  colorAcento?: string;
   mensajes: BurbujaChat[];
   opciones: OpcionRespuesta[];
   estadoJuego: "jugando" | "ganado" | "estafado";
@@ -37,6 +40,9 @@ type Props = {
 export default function ChatTelefono({
   contacto,
   subtitulo,
+  avatar = "?",
+  horaBarra = "2:16 PM",
+  colorAcento = "#D9AA55",
   mensajes,
   opciones,
   estadoJuego,
@@ -72,18 +78,19 @@ export default function ChatTelefono({
   return (
     <div
       className={estilos.telefonoPantalla}
+      style={{ "--acento-chat": colorAcento } as CSSProperties}
       data-alerta={estadoAlerta}
       data-grande={textoGrande}
       aria-label="Simulated messaging app conversation"
     >
       <div className={estilos.barraEstado} aria-hidden="true">
-        <span>2:16 PM</span>
+        <span>{horaBarra}</span>
         <span className={estilos.barraIconos}>5G · 84%</span>
       </div>
 
       <header className={estilos.chatEncabezado}>
         <div className={estilos.avatar} aria-hidden="true">
-          ?
+          {avatar}
         </div>
         <div className={estilos.contactoDatos}>
           <p className={estilos.contactoNombre}>{contacto}</p>

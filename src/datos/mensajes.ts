@@ -34,6 +34,26 @@ export type PasoConversacion = {
   opciones: OpcionRespuesta[];
 };
 
+/** Textos del panel derecho personalizados para cada historia. */
+export type IntroPanelTrampa = {
+  titulo: string;
+  texto: string;
+  instruccion: string;
+  victoriaPasoFinal: string;
+};
+
+/** Textos de la secuencia inicial 3D adaptados a cada escenario. */
+export type EscenaIntroTrampa = {
+  tituloAlerta: string;
+  subtituloAlerta: string;
+  avanzarAlerta: string;
+  avanzarZoom: string;
+  /** Título breve sobre la situación del personaje durante el zoom. */
+  situacionTitulo?: string;
+  /** Descripción corta de la situación (en inglés, palabras simples). */
+  situacionTexto?: string;
+};
+
 /** Conversación interactiva completa para un animal. */
 export type ConversacionTrampa = {
   animal: AnimalId;
@@ -41,6 +61,12 @@ export type ConversacionTrampa = {
   contacto: string;
   /** Línea secundaria bajo el contacto, como en un chat real. */
   subtitulo: string;
+  /** Símbolo o inicial dentro del avatar del chat (por defecto "?"). */
+  avatar?: string;
+  /** Hora mostrada en la barra superior del teléfono. */
+  horaBarra?: string;
+  introPanel?: IntroPanelTrampa;
+  escenaIntro?: EscenaIntroTrampa;
   pasos: PasoConversacion[];
   /** Mensaje de sistema cuando el estafador se rinde o se desconecta. */
   cierreVictoria: string;
@@ -205,6 +231,184 @@ export const CONVERSACIONES: Partial<Record<AnimalId, ConversacionTrampa>> = {
     cierreEstafado: "Unknown number blocked you.",
     accion:
       "Hang up and call the number you already had. If someone rushes you for money and asks for secrecy, always check with family first.",
+  },
+  serpiente: {
+    animal: "serpiente",
+    contacto: "Alex Rivera",
+    subtitulo: "Online · Chatting for 4 months",
+    avatar: "A",
+    horaBarra: "4:07 PM",
+    introPanel: {
+      titulo: "Read carefully before replying",
+      texto:
+        "Alex just texted while you wait at the coffee shop. Choose your reply inside the phone to stay safe.",
+      instruccion: "Choose your reply inside the phone.",
+      victoriaPasoFinal: "You stayed safe from The Snake",
+    },
+    escenaIntro: {
+      tituloAlerta: "New message · Alex",
+      subtituloAlerta: "Just arrived at the café",
+      avanzarAlerta: "Press any key to get closer",
+      situacionTitulo: "Months of texting, one first date",
+      situacionTexto:
+        "You’ve been talking with Alex every day for months. Today is finally the day you meet at the coffee shop—and a new message just popped up.",
+      avanzarZoom: "Press any key to look at the phone",
+    },
+    pasos: [
+      {
+        id: "cancelacion-encanto",
+        mensajeEstafador:
+          "Sweetheart, I'm heartbroken. My flight got held up at customs and I won't make it to the café today. You're the only person who truly understands me.",
+        hora: "4:02 PM",
+        senal: "Last-minute cancel & flattery",
+        explicacion:
+          "Romance scammers build affection for months, then always invent a last-minute excuse so you never meet or see them live.",
+        pista:
+          "After months of talking, they canceled right before meeting while showering you with sweet words.",
+        opciones: [
+          {
+            id: "consolar-sin-dudar",
+            texto: "Oh no, I'm so sorry! Don't worry about today—tell me what happened at customs.",
+            tipo: "fail",
+            respuestaEstafador:
+              "Thank you for being so patient with me, my love. You have the kindest heart...",
+            comentario:
+              "Careful: accepting another sudden cancellation without questions lets them steer the story toward a crisis.",
+          },
+          {
+            id: "pedir-videollamada",
+            texto:
+              "This is the third time you've canceled right before meeting. Can we at least do a quick video call?",
+            tipo: "pass",
+            respuestaEstafador:
+              "I wish I could! My phone camera broke on the trip and the airport Wi-Fi is awful...",
+            comentario:
+              "Good instinct. Asking for a live video call exposes how they always have an excuse to hide their face.",
+          },
+          {
+            id: "exigir-video-ahora",
+            texto:
+              "Four months of texting and zero meetings or video calls is too much. Video call me right now or I'm done.",
+            tipo: "jaque",
+            respuestaEstafador: "Wow, after everything we shared you don't trust me? Fine—",
+            comentario:
+              "Checkmate! Insisting on seeing them live breaks the illusion before the scammer can spring the money trap.",
+          },
+          {
+            id: "ofrecer-boleto",
+            texto:
+              "I trust you completely, Alex. Send me the airline details and I'll buy you a new ticket right now.",
+            tipo: "death",
+            respuestaEstafador:
+              "You truly are my angel. Let me send you my agent's instant transfer details.",
+            comentario:
+              "Fatal mistake: offering to pay for someone you have never met in person is the exact moment romance scammers wait months for.",
+          },
+        ],
+      },
+      {
+        id: "crisis-en-secreto",
+        mensajeEstafador:
+          "The officers froze my travel card over a paperwork mix-up and I'm so embarrassed. Please don't mention this to your friends or family—they wouldn't understand what we have.",
+        hora: "4:05 PM",
+        senal: "Sudden crisis & secrecy",
+        explicacion:
+          "They introduce an embarrassing problem and ask you to hide it so friends or family can’t spot the pattern and warn you.",
+        pista:
+          "Notice how a frozen card suddenly appeared—and they asked you to keep it secret from the people who care about you.",
+        opciones: [
+          {
+            id: "cuestionar-secreto-cita",
+            texto:
+              "Why would my friends judge a travel mix-up? An airline or bank should fix that, not a secret chat.",
+            tipo: "pass",
+            respuestaEstafador:
+              "I tried the bank and they put me on hold for 48 hours... I just have nowhere else to turn.",
+            comentario:
+              "Smart pause. Pushing back on secrecy breaks the isolation bubble romance scammers rely on.",
+          },
+          {
+            id: "romper-aislamiento",
+            texto:
+              "Asking me to hide a money problem from my family is a red flag. I'm talking to someone I trust and ending this.",
+            tipo: "jaque",
+            respuestaEstafador: "No, wait, please don't bring anyone else into this—",
+            comentario:
+              "Checkmate! Refusing secrecy and looping in someone you trust stops a romance scam cold.",
+          },
+          {
+            id: "guardar-secreto-alex",
+            texto: "Don't be embarrassed, I won't tell a soul. How much trouble are you in?",
+            tipo: "fail",
+            respuestaEstafador: "You're the only one I can count on. That means the world to me...",
+            comentario:
+              "Risky reply: promising to keep it secret isolates you and invites them to ask for money next.",
+          },
+          {
+            id: "pagar-aduana-secreto",
+            texto:
+              "I'll keep it just between us. Send me the account number and I'll cover the fee for you.",
+            tipo: "death",
+            respuestaEstafador:
+              "Thank you, my love. Send it by instant transfer right now so they let me go.",
+            comentario:
+              "Fatal mistake: secrecy plus an instant transfer to someone you’ve never met means both the money and “Alex” vanish.",
+          },
+        ],
+      },
+      {
+        id: "culpa-y-transferencia",
+        mensajeEstafador:
+          "I hate asking you this, my love, but if you wire $600 for the release fee, I'll pay you back double the second I land tonight. If you really care about me, please help.",
+        hora: "4:07 PM",
+        senal: "Guilt & a wire transfer",
+        explicacion:
+          "After months of warmth, the real goal finally shows up: an untraceable transfer wrapped in guilt and a promise to repay that never comes.",
+        pista:
+          "They are using your feelings (“if you really care about me”) to push for a $600 wire transfer.",
+        opciones: [
+          {
+            id: "enviar-600",
+            texto: "Of course I care about you. I'm wiring the $600 right now—see you tonight!",
+            tipo: "death",
+            respuestaEstafador: "Received! Boarding now, talk soon.",
+            comentario:
+              "Once a wire transfer is sent, it can’t be reversed—and the flight never existed.",
+          },
+          {
+            id: "enviar-parte",
+            texto: "I can't send $600, maybe I can send $150 to help you get started?",
+            tipo: "fail",
+            respuestaEstafador:
+              "Send the $150 right now and I'll show you how to cover the rest with gift cards...",
+            comentario:
+              "Careful: sending even a smaller amount shows the guilt tactic works and leads to bigger demands.",
+          },
+          {
+            id: "limite-firme",
+            texto:
+              "I never send money to someone I haven't met in person, and real care doesn't use guilt. Goodbye.",
+            tipo: "jaque",
+            respuestaEstafador: "Wait, please, don't block me—",
+            comentario:
+              "Checkmate! A firm rule against sending money to online-only contacts protects both your heart and your savings.",
+          },
+          {
+            id: "rechazar-culpa",
+            texto:
+              "If you really cared about me, you wouldn't guilt me into wiring $600. I'm not sending anything.",
+            tipo: "pass",
+            respuestaEstafador: "Fine, forget I ever asked...",
+            comentario:
+              "Well done. Calling out the guilt trip and refusing to pay leaves the scammer with nothing to pull on.",
+          },
+        ],
+      },
+    ],
+    cierreVictoria: "Alex Rivera went offline.",
+    cierreEstafado: "Alex Rivera deleted their account.",
+    accion:
+      "Never send money, wire transfers, or gift cards to someone you haven’t met in person. Always talk it through with a friend or family member first.",
   },
 };
 

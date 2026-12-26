@@ -15,11 +15,16 @@ Origen: https://poly.pizza/m/MecWbYSEVe
 Modelo «Phone / Mobil» (`mobil.glb`) vía Poly Pizza.
 Origen: https://poly.pizza/m/9rYdZAy5hZQ
 
+Modelo «Coffee Shop» (`coffe_shop.glb`) vía Poly Pizza.
+Origen: https://poly.pizza/m/FDG8rFhvv7
+
 `avispa.glb` está modificada: el original traía 6 vértices con pesos inválidos (NaN) y se repararon.
 
 `estafador.glb` es «Man» modificado: se le pusieron huesos y se sentó. `Man.glb` es el original y el sitio no lo usa.
 
 `abuelita.glb` es `abuelita.dlb` modificado: se convirtió a `.glb`, se le agregaron huesos en torso, cabeza y brazos, se animaron sus ojos y boca originales con morph targets (`feliz`, `sorprendida`, `parpadeo`) y se separaron las manos para el zoom al teléfono. `abuelita.dlb` es el original sin usar.
+
+`coffe_shop.glb` está modificado: se convirtió a ejes Y-up centrado en la persona sentada en la barra, se escaló para emparejarse con `mobil.glb`, se agregaron huesos a la persona de la barra (`personaBarra`) para animar su torso, cabeza y brazos sosteniendo el teléfono, y se optimizó geometría y materiales fuera de cuadro para web.
 
 # Letras
 

@@ -4,23 +4,41 @@ import { useEffect, useMemo, useRef, type RefObject } from "react";
 import { useFrame } from "@react-three/fiber";
 import { useGLTF } from "@react-three/drei";
 import * as THREE from "three";
+import type { AnimalId } from "@/datos/animales";
 import { GUION_ESTATICA, tramoTrampa } from "./camaraTrampa";
 import type { ConEscenaTrampa } from "./estadoTrampa";
 
-/** Modelo 3D del celular que sostiene la abuelita. */
+/** Modelo 3D del celular reutilizado entre trampas (`avispa`, `serpiente`, etc.). */
 const MODELO_MOBIL = "/modelos/mobil.glb";
 
 /**
- * Tamaño realista de smartphone frente a la abuelita:
- * - Cuerpo exterior: ~0.26 × 0.45 u3D (cabe con holgura entre sus manos sin atravesarse).
+ * Tamaño realista de smartphone:
+ * - Cuerpo exterior: ~0.26 × 0.45 u3D.
  * - Pantalla interactiva: 420 × 780 px proyectados sobre `0.212 × 0.394` u3D dentro del marco.
  */
 const PIXELES_POR_UNIDAD = 420 / 0.212;
 const PANTALLA_ANCHO = 420 / PIXELES_POR_UNIDAD;
 const PANTALLA_ALTO = 780 / PIXELES_POR_UNIDAD;
 
-/** Posición del teléfono frente al pecho de la abuelita, entre sus dos palmas. */
+/** Posición y orientación del teléfono para cada escenario. */
 export const POSICION_TELEFONO: [number, number, number] = [0, -0.22, -0.96];
+export const POSICION_TELEFONO_SERPIENTE: [number, number, number] = [0.24, -0.03, -0.76];
+
+const TRANSFORM_TELEFONO: Record<
+  "avispa" | "serpiente",
+  { posicion: [number, number, number]; rotacion: [number, number, number]; colorAro: string }
+> = {
+  avispa: {
+    posicion: POSICION_TELEFONO,
+    rotacion: [-0.14, 0.14, 0],
+    colorAro: "#F29B38",
+  },
+  serpiente: {
+    posicion: POSICION_TELEFONO_SERPIENTE,
+    rotacion: [-0.18, -0.14, 0],
+    colorAro: "#FF758F",
+  },
+};
 
 /** Centro exacto del área de pantalla de `mobil.glb` y escala realista de celular. */
 const CENTRO_MOBIL: [number, number, number] = [-0.0286, 0.1255, -0.011];
@@ -28,6 +46,7 @@ const ESCALA_MOBIL: [number, number, number] = [0.62, 0.58, 0.62];
 
 const COLOR_LUZ_CALMA = new THREE.Color("#FFF4DE");
 const COLOR_LUZ_ALERTA = new THREE.Color("#F29B38");
+const COLOR_LUZ_ALERTA_ROMANCE = new THREE.Color("#FF758F");
 const COLOR_LUZ_PELIGRO = new THREE.Color("#D9533B");
 
 const MULT_CAMARA = [1, -1, 1, 1, 1, -1, 1, 1, 1, -1, 1, 1, 1, -1, 1, 1];
@@ -56,6 +75,16 @@ export type CapasPantalla = {
   externo: HTMLDivElement | null;
   camara: HTMLDivElement | null;
   objeto: HTMLDivElement | null;
+};
+
+/** Datos ligeros para pintar la textura 3D previa del chat antes de activar el HTML interactivo. */
+export type VistaPreviaTelefono = {
+  contacto: string;
+  subtitulo: string;
+  avatar: string;
+  colorAcento: string;
+  primerMensaje: string;
+  hora: string;
 };
 
 /** Convierte una matriz 4×4 de Three.js a `matrix3d(...)` para CSS. */
@@ -101,12 +130,29 @@ function proyectarPantalla(
   objeto.style.pointerEvents = interactivo ? "auto" : "none";
 }
 
+/** Envuelve una frase en líneas cortas para dibujarla dentro del canvas de vista previa. */
+function partirLineas(ctx: CanvasRenderingContext2D, texto: string, anchoMax: number): string[] {
+  const palabras = texto.split(" ");
+  const lineas: string[] = [];
+  let actual = "";
+  for (const palabra of palabras) {
+    const prueba = actual ? `${actual} ${palabra}` : palabra;
+    if (ctx.measureText(prueba).width > anchoMax && actual) {
+      lineas.push(actual);
+      actual = palabra;
+    } else {
+      actual = prueba;
+    }
+  }
+  if (actual) lineas.push(actual);
+  return lineas.slice(0, 5);
+}
+
 /**
  * Dibuja una vista previa 3D de la pantalla del chat directamente en una textura WebGL.
- * Así, mientras la cámara está detrás del hombro, la pantalla respeta la profundidad 3D
- * y nunca se sobrepone de forma artificial sobre el brazo o suéter de la abuelita.
+ * Así, antes del zoom final, la pantalla respeta la profundidad 3D real dentro de la escena.
  */
-function crearTexturaVistaPrevia(): THREE.CanvasTexture | null {
+function crearTexturaVistaPrevia(vista: VistaPreviaTelefono): THREE.CanvasTexture | null {
   if (typeof document === "undefined") return null;
   const lienzo = document.createElement("canvas");
   lienzo.width = 420;
@@ -120,38 +166,39 @@ function crearTexturaVistaPrevia(): THREE.CanvasTexture | null {
   // Encabezado del chat
   ctx.fillStyle = "#201A16";
   ctx.fillRect(0, 0, 420, 104);
-  ctx.fillStyle = "#D9AA55";
+  ctx.fillStyle = vista.colorAcento;
   ctx.beginPath();
   ctx.arc(44, 62, 20, 0, Math.PI * 2);
   ctx.fill();
   ctx.fillStyle = "#0F0C0A";
   ctx.font = "800 22px sans-serif";
   ctx.textAlign = "center";
-  ctx.fillText("?", 44, 70);
+  ctx.fillText(vista.avatar, 44, 70);
   ctx.textAlign = "left";
 
   ctx.fillStyle = "#FBF3E6";
   ctx.font = "700 18px sans-serif";
-  ctx.fillText("+1 (555) 014-8923", 78, 56);
+  ctx.fillText(vista.contacto, 78, 56);
   ctx.fillStyle = "rgba(251,243,230,0.65)";
   ctx.font = "500 14px sans-serif";
-  ctx.fillText("Unknown number", 78, 78);
+  ctx.fillText(vista.subtitulo, 78, 78);
 
-  // Burbuja entrante del estafador (detrás del hombro solo se ve el mensaje, aún sin opciones)
-  ctx.fillStyle = "#2A231E";
-  ctx.fillRect(20, 134, 344, 152);
-  ctx.fillStyle = "#FBF3E6";
+  // Burbuja entrante inicial
   ctx.font = "500 18px sans-serif";
-  ctx.fillText("Hi grandma, it's me! I had a", 36, 172);
-  ctx.fillText("minor car accident and my", 36, 200);
-  ctx.fillText("phone broke, so I'm texting", 36, 228);
-  ctx.fillText("from a friend's number.", 36, 256);
+  const lineas = partirLineas(ctx, vista.primerMensaje, 312);
+  const altoBurbuja = Math.max(120, 46 + lineas.length * 28 + 26);
+  ctx.fillStyle = "#2A231E";
+  ctx.fillRect(20, 134, 344, altoBurbuja);
+  ctx.fillStyle = "#FBF3E6";
+  lineas.forEach((linea, idx) => {
+    ctx.fillText(linea, 36, 170 + idx * 28);
+  });
 
   ctx.fillStyle = "rgba(251,243,230,0.55)";
   ctx.font = "500 13px sans-serif";
-  ctx.fillText("2:14 PM", 296, 276);
+  ctx.fillText(vista.hora, 296, 134 + altoBurbuja - 14);
 
-  // Barra inferior discreta de chat (las opciones se despliegan al hacer zoom al teléfono)
+  // Barra inferior discreta de chat
   ctx.fillStyle = "#1F1915";
   ctx.fillRect(0, 704, 420, 76);
   ctx.fillStyle = "#2B231D";
@@ -166,15 +213,17 @@ function crearTexturaVistaPrevia(): THREE.CanvasTexture | null {
 }
 
 type Props = ConEscenaTrampa & {
+  animal: AnimalId;
+  vistaPrevia: VistaPreviaTelefono;
   capasPantalla: RefObject<CapasPantalla>;
 };
 
 /**
- * Teléfono 3D (`mobil.glb`) de tamaño normal sostenido entre las manos de la abuelita.
- * Muestra la vista previa en WebGL mientras estamos detrás del hombro (con oclusión real)
+ * Teléfono 3D (`mobil.glb`) sostenido por el personaje del escenario actual.
+ * Muestra la vista previa en WebGL mientras nos acercamos (con oclusión real)
  * y activa `ChatTelefono` interactivo al completar el zoom hacia la pantalla.
  */
-export default function Telefono3D({ escena, capasPantalla }: Props) {
+export default function Telefono3D({ escena, animal, vistaPrevia, capasPantalla }: Props) {
   const { scene } = useGLTF(MODELO_MOBIL, false);
   const grupo = useRef<THREE.Group>(null);
   const pantalla = useRef<THREE.Mesh>(null);
@@ -183,7 +232,22 @@ export default function Telefono3D({ escena, capasPantalla }: Props) {
   const matAro = useRef<THREE.MeshBasicMaterial>(null);
   const colorLuz = useRef(new THREE.Color());
 
-  const texturaPrevia = useMemo(() => crearTexturaVistaPrevia(), []);
+  const esSerpiente = animal === "serpiente";
+  const cfg = esSerpiente ? TRANSFORM_TELEFONO.serpiente : TRANSFORM_TELEFONO.avispa;
+
+  const { contacto, subtitulo, avatar, colorAcento, primerMensaje, hora } = vistaPrevia;
+  const texturaPrevia = useMemo(
+    () =>
+      crearTexturaVistaPrevia({
+        contacto,
+        subtitulo,
+        avatar,
+        colorAcento,
+        primerMensaje,
+        hora,
+      }),
+    [contacto, subtitulo, avatar, colorAcento, primerMensaje, hora],
+  );
 
   const modelo = useMemo(() => {
     const copia = scene.clone(true);
@@ -193,9 +257,7 @@ export default function Telefono3D({ escena, capasPantalla }: Props) {
       const matOriginal = Array.isArray(obj.material) ? obj.material[0] : obj.material;
       const nombreMat = matOriginal?.name ?? "";
 
-      // En `mobil.glb`, `group249180109` trae caras de colores coplanares con la tapa trasera negra
-      // (`mat23`) que provocan Z-fighting (triángulos grises/rayas en la espalda del celular).
-      // Ocultamos solo esas subpiezas coplanares dejando intactos el cuerpo negro, cámara y botones.
+      // Oculta caras coplanares en la tapa trasera de `mobil.glb` para evitar Z-fighting.
       if (nombrePadre === "group249180109" && nombreMat !== "mat23") {
         obj.visible = false;
         return;
@@ -248,7 +310,6 @@ export default function Telefono3D({ escena, capasPantalla }: Props) {
     const visible = sinMovimiento || estaticaAvance >= GUION_ESTATICA.cambioEscena;
     if (grupo.current) grupo.current.visible = visible;
 
-    // El HTML interactivo solo aparece durante el zoom final (ya sin cuerpo/hombro por delante)
     const opacidadChat = sinMovimiento ? 1 : tramoTrampa(camaraAvance, [1.55, 1.95]);
     const interactivo = fase === "jugando";
 
@@ -265,15 +326,15 @@ export default function Telefono3D({ escena, capasPantalla }: Props) {
       : Math.sin(t * 48) * Math.max(pulsoError * 0.014, alertaPulso * 0.02);
 
     if (grupo.current) {
-      const vaivenY = sinMovimiento ? 0 : Math.sin(t * 1.45) * 0.008;
-      const giroX = -0.14 + (sinMovimiento ? 0 : Math.sin(t * 0.9) * 0.006);
-      const giroY = 0.14 + (sinMovimiento ? 0 : Math.cos(t * 0.75) * 0.008);
+      const vaivenY = sinMovimiento ? 0 : Math.sin(t * 1.45) * 0.006;
+      const giroX = cfg.rotacion[0] + (sinMovimiento ? 0 : Math.sin(t * 0.9) * 0.005);
+      const giroY = cfg.rotacion[1] + (sinMovimiento ? 0 : Math.cos(t * 0.75) * 0.006);
       grupo.current.position.set(
-        POSICION_TELEFONO[0] + vibracion,
-        POSICION_TELEFONO[1] + vaivenY,
-        POSICION_TELEFONO[2],
+        cfg.posicion[0] + vibracion,
+        cfg.posicion[1] + vaivenY,
+        cfg.posicion[2],
       );
-      grupo.current.rotation.set(giroX, giroY, 0);
+      grupo.current.rotation.set(giroX, giroY, cfg.rotacion[2]);
     }
 
     // Onda luminosa 3D que brota sobre el teléfono cuando entra el mensaje
@@ -292,7 +353,10 @@ export default function Telefono3D({ escena, capasPantalla }: Props) {
       const tension = THREE.MathUtils.clamp(nivelActual / 4, 0, 1);
       colorLuz.current.copy(COLOR_LUZ_CALMA).lerp(COLOR_LUZ_PELIGRO, tension * 0.75);
       if (alertaPulso > 0.05) {
-        colorLuz.current.lerp(COLOR_LUZ_ALERTA, alertaPulso * 0.85);
+        colorLuz.current.lerp(
+          esSerpiente ? COLOR_LUZ_ALERTA_ROMANCE : COLOR_LUZ_ALERTA,
+          alertaPulso * 0.85,
+        );
       }
       luzPantalla.current.color.copy(colorLuz.current);
       const temblor = sinMovimiento ? 0 : Math.sin(t * 9) * tension * 0.14;
@@ -312,11 +376,11 @@ export default function Telefono3D({ escena, capasPantalla }: Props) {
   });
 
   return (
-    <group ref={grupo} position={POSICION_TELEFONO} rotation={[-0.14, 0.14, 0]}>
+    <group ref={grupo} position={cfg.posicion} rotation={cfg.rotacion}>
       <group scale={ESCALA_MOBIL}>
         <primitive object={modelo} position={CENTRO_MOBIL} />
       </group>
-      {/* Pantalla 3D con textura de vista previa (oclusión real detrás del hombro) y ancla para `ChatTelefono`. */}
+      {/* Pantalla 3D con textura de vista previa y ancla para `ChatTelefono`. */}
       <mesh ref={pantalla} position={[0, 0, 0.013]}>
         <planeGeometry args={[PANTALLA_ANCHO, PANTALLA_ALTO]} />
         <meshBasicMaterial
@@ -329,13 +393,13 @@ export default function Telefono3D({ escena, capasPantalla }: Props) {
         <ringGeometry args={[0.11, 0.15, 32]} />
         <meshBasicMaterial
           ref={matAro}
-          color="#F29B38"
+          color={cfg.colorAro}
           transparent
           opacity={0}
           side={THREE.DoubleSide}
         />
       </mesh>
-      {/* Luz de la pantalla proyectada hacia la cara de la abuelita (+Z). */}
+      {/* Luz de la pantalla proyectada hacia el rostro del personaje (+Z). */}
       <pointLight ref={luzPantalla} position={[0, 0.12, 0.45]} distance={3.8} decay={2} />
     </group>
   );

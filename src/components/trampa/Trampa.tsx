@@ -31,7 +31,7 @@ import {
   type EstadoEscenaTrampa,
   type FaseIntro,
 } from "./estadoTrampa";
-import type { CapasPantalla } from "./Telefono3D";
+import type { CapasPantalla, VistaPreviaTelefono } from "./Telefono3D";
 import estilos from "./trampa.module.css";
 
 const EscenaTrampa = dynamic(() => import("./EscenaTrampa"), { ssr: false });
@@ -50,12 +50,21 @@ type Retroalimentacion = {
   texto: string;
 };
 
-const FEEDBACK_INICIAL: Retroalimentacion = {
+const FEEDBACK_INICIAL_PREDETERMINADO: Retroalimentacion = {
   tipo: "inicio",
   titulo: "Read carefully before replying",
   texto:
     "Grandma just received a suspicious message. Choose her reply inside the phone to keep her safe.",
 };
+
+function feedbackInicial(conversacion: ConversacionTrampa): Retroalimentacion {
+  if (!conversacion.introPanel) return FEEDBACK_INICIAL_PREDETERMINADO;
+  return {
+    tipo: "inicio",
+    titulo: conversacion.introPanel.titulo,
+    texto: conversacion.introPanel.texto,
+  };
+}
 
 const TECLAS_IGNORADAS = new Set(["Escape", "Tab", "Shift", "Control", "Alt", "Meta"]);
 
@@ -98,6 +107,7 @@ export default function Trampa({ animal, alTerminar, independiente = false }: Pr
   return (
     <JuegoConversacion
       key={animal}
+      animal={animal}
       nombreAnimal={datosAnimal.nombre}
       colorAnimal={datosAnimal.color}
       conversacion={conversacion}
@@ -108,6 +118,7 @@ export default function Trampa({ animal, alTerminar, independiente = false }: Pr
 }
 
 type PropsJuego = {
+  animal: AnimalId;
   nombreAnimal: string;
   colorAnimal: string;
   conversacion: ConversacionTrampa;
@@ -116,10 +127,11 @@ type PropsJuego = {
 };
 
 /**
- * Administra la secuencia inicial con pausas (estática -> abuelita feliz en Safe -> alerta y
- * sorpresa en Caution -> pausa detrás del hombro -> zoom al celular), los 5 estados y las 4 opciones.
+ * Administra la secuencia inicial con pausas adaptada a cada escenario (estática -> alerta o
+ * corazones -> acercamiento con situación / hombro -> zoom al celular), los 5 estados y las 4 opciones.
  */
 function JuegoConversacion({
+  animal,
   nombreAnimal,
   colorAnimal,
   conversacion,
@@ -127,20 +139,21 @@ function JuegoConversacion({
   independiente,
 }: PropsJuego) {
   const sinMovimiento = useSinMovimiento();
+  const esSerpiente = animal === "serpiente";
   const [contenedorPortal, setContenedorPortal] = useState<Element | null>(null);
   const [faseIntro, setFaseIntro] = useState<FaseIntro>(sinMovimiento ? "jugando" : "estatica");
   const [leyendaLista, setLeyendaLista] = useState(false);
   const [pasoIndice, setPasoIndice] = useState(0);
   const [estadosTrampa, setEstadosTrampa] = useState<Record<string, EstadoPaso>>({});
   const [mensajes, setMensajes] = useState<BurbujaChat[]>(() => mensajesIniciales(conversacion));
-  /** Empieza en Safe (0) y cambia a Caution (1) al llegar la primera alerta visual. */
+  /** Empieza en Safe (0) y cambia a Caution (1) al recibir la alerta (avispa) o abrir el chat (serpiente). */
   const [nivelEstado, setNivelEstado] = useState(sinMovimiento ? NIVEL_INICIAL : NIVEL_SEGURO);
   const [estadoJuego, setEstadoJuego] = useState<EstadoJuego>("jugando");
   const [escribiendo, setEscribiendo] = useState(false);
   const [textoGrande, setTextoGrande] = useState(false);
   const [mostrarCompartir, setMostrarCompartir] = useState(false);
   const [avisoCompartir, setAvisoCompartir] = useState("");
-  const [feedback, setFeedback] = useState<Retroalimentacion>(FEEDBACK_INICIAL);
+  const [feedback, setFeedback] = useState<Retroalimentacion>(() => feedbackInicial(conversacion));
 
   const escenaRef = useRef<EstadoEscenaTrampa>(escenaInicial(colorAnimal, sinMovimiento));
   const capasPantalla = useRef<CapasPantalla>({ externo: null, camara: null, objeto: null });
@@ -179,24 +192,26 @@ function JuegoConversacion({
   }, [nivelEstado, sinMovimiento]);
 
   /**
-   * Al despejar la estática (`calma`), espera un instante con la abuelita tranquila en `Safe`
-   * y luego dispara la primera alerta visual: cara sorprendida + cambio a `Caution` + leyenda.
+   * Al despejar la estática (`calma`), espera un instante en `Safe` y luego dispara el primer aviso:
+   * - En `avispa`: alerta amenazante, cara sorprendida y cambio inmediato a `Caution`.
+   * - En `serpiente`: brotan los corazones y notificación cálida sobre la persona aún en `Safe`.
    */
   useEffect(() => {
     if (faseIntro !== "calma") return;
     const tAlerta = setTimeout(() => {
-      setNivelEstado(NIVEL_INICIAL);
+      const nivelAlAlertar = esSerpiente ? NIVEL_SEGURO : NIVEL_INICIAL;
+      setNivelEstado(nivelAlAlertar);
       setFaseIntro("alerta");
       escenaRef.current.fase = "alerta";
-      escenaRef.current.nivelMeta = NIVEL_INICIAL;
-      escenaRef.current.reaccion = "sorpresa";
+      escenaRef.current.nivelMeta = nivelAlAlertar;
+      escenaRef.current.reaccion = esSerpiente ? "normal" : "sorpresa";
       escenaRef.current.alertaPulso = 1;
-      escenaRef.current.pulsoError = 0.65;
+      escenaRef.current.pulsoError = esSerpiente ? 0 : 0.65;
     }, TIEMPOS_INTRO.calma * 1000);
     return () => clearTimeout(tAlerta);
-  }, [faseIntro]);
+  }, [faseIntro, esSerpiente]);
 
-  /** Tras el susto de la alerta, muestra la leyenda para presionar cualquier tecla o botón. */
+  /** Tras el primer aviso/corazones, muestra la leyenda para presionar cualquier tecla o botón. */
   useEffect(() => {
     if (faseIntro !== "alerta") return;
     const tLeyenda = setTimeout(() => {
@@ -207,23 +222,24 @@ function JuegoConversacion({
 
   /**
    * Avanza o acelera la animación al presionar cualquier tecla o clic:
-   * - Durante estática o calma -> salta directo a la alerta con la abuelita sorprendida.
-   * - En alerta -> avanza hacia el hombro.
-   * - Viajando al hombro -> llega directo a la pausa en el hombro.
-   * - En el hombro -> inicia el zoom hacia el celular.
+   * - Durante estática o calma -> salta directo a la alerta / corazones.
+   * - En alerta -> avanza hacia la segunda vista (hombro en avispa, zoom a la persona en serpiente).
+   * - Viajando -> llega directo a la pausa intermedia.
+   * - En pausa intermedia -> inicia el cambio de escena / zoom hacia el celular.
    * - Haciendo zoom -> entra directo al juego.
    */
   const avanzarIntro = useCallback(() => {
     if (faseIntro === "estatica" || faseIntro === "calma") {
-      setNivelEstado(NIVEL_INICIAL);
+      const nivelAlAlertar = esSerpiente ? NIVEL_SEGURO : NIVEL_INICIAL;
+      setNivelEstado(nivelAlAlertar);
       setFaseIntro("alerta");
       setLeyendaLista(true);
       escenaRef.current.fase = "alerta";
       escenaRef.current.estaticaAvance = 1;
-      escenaRef.current.nivelMeta = NIVEL_INICIAL;
-      escenaRef.current.reaccion = "sorpresa";
+      escenaRef.current.nivelMeta = nivelAlAlertar;
+      escenaRef.current.reaccion = esSerpiente ? "normal" : "sorpresa";
       escenaRef.current.alertaPulso = 1;
-      escenaRef.current.pulsoError = 0.55;
+      escenaRef.current.pulsoError = esSerpiente ? 0 : 0.55;
       return;
     }
     if (faseIntro === "alerta") {
@@ -241,14 +257,20 @@ function JuegoConversacion({
     if (faseIntro === "hombro") {
       setFaseIntro("viajeZoom");
       escenaRef.current.fase = "viajeZoom";
+      if (esSerpiente) {
+        setNivelEstado(NIVEL_INICIAL);
+        escenaRef.current.nivelMeta = NIVEL_INICIAL;
+      }
       return;
     }
     if (faseIntro === "viajeZoom") {
+      setNivelEstado(NIVEL_INICIAL);
       setFaseIntro("jugando");
       escenaRef.current.fase = "jugando";
+      escenaRef.current.nivelMeta = NIVEL_INICIAL;
       escenaRef.current.camaraAvance = 2;
     }
-  }, [faseIntro]);
+  }, [faseIntro, esSerpiente]);
 
   /**
    * Escucha el teclado durante toda la intro:
@@ -464,7 +486,7 @@ function JuegoConversacion({
       setEstadoJuego("ganado");
       setFeedback({
         tipo: "pass",
-        titulo: "You kept grandma safe",
+        titulo: conversacion.introPanel?.victoriaPasoFinal ?? "You kept grandma safe",
         texto: opcion.comentario,
       });
     } else {
@@ -534,7 +556,7 @@ function JuegoConversacion({
     setEscribiendo(false);
     setMostrarCompartir(false);
     setAvisoCompartir("");
-    setFeedback(FEEDBACK_INICIAL);
+    setFeedback(feedbackInicial(conversacion));
     setLeyendaLista(false);
     setFaseIntro("jugando");
     escenaRef.current.fase = "jugando";
@@ -576,6 +598,20 @@ function JuegoConversacion({
   const terminado = estadoJuego !== "jugando";
   const tono = alertaActual.tono;
   const mostrarRespaldoVolver = tono === "oscuro" && faseIntro !== "estatica";
+  const primerPaso = conversacion.pasos[0];
+  const vistaPreviaTelefono: VistaPreviaTelefono = {
+    contacto: conversacion.contacto,
+    subtitulo: conversacion.subtitulo,
+    avatar: conversacion.avatar ?? "?",
+    colorAcento: colorAnimal,
+    primerMensaje: primerPaso.mensajeEstafador,
+    hora: primerPaso.hora,
+  };
+  const textosIntro = conversacion.escenaIntro;
+  const tituloAlerta = textosIntro?.tituloAlerta ?? "New message";
+  const subtituloAlerta = textosIntro?.subtituloAlerta ?? conversacion.subtitulo;
+  const textoAvanzarAlerta = textosIntro?.avanzarAlerta ?? "Press any button to start";
+  const textoAvanzarZoom = textosIntro?.avanzarZoom ?? "Press any key to look at the phone";
 
   const capa3D = (
     <div
@@ -594,10 +630,20 @@ function JuegoConversacion({
       {!independiente && <div className={estilos.respaldoVolver} aria-hidden="true" />}
       <EscenaTrampa
         escena={escenaRef}
+        animal={animal}
+        vistaPrevia={vistaPreviaTelefono}
         capasPantalla={capasPantalla}
         independiente={independiente}
         alCambiarFase={alCambiarFase}
       />
+      {esSerpiente && (
+        <div
+          className={estilos.veloLectura}
+          data-visible={jugandoActivo}
+          data-tono={tono}
+          aria-hidden="true"
+        />
+      )}
       <div
         ref={(nodo) => {
           capasPantalla.current.externo = nodo;
@@ -619,6 +665,9 @@ function JuegoConversacion({
             <ChatTelefono
               contacto={conversacion.contacto}
               subtitulo={conversacion.subtitulo}
+              avatar={conversacion.avatar}
+              horaBarra={conversacion.horaBarra}
+              colorAcento={colorAnimal}
               mensajes={mensajes}
               opciones={pasoActual.opciones}
               estadoJuego={estadoJuego}
@@ -634,20 +683,35 @@ function JuegoConversacion({
         </div>
       </div>
 
-      {/* Aviso visual no literal (estilo notificación real) cuando entra el primer mensaje */}
+      {/* Aviso visual inicial cuando entra el primer mensaje (alerta en avispa, corazón cálido en serpiente) */}
       {faseIntro === "alerta" && (
-        <div className={estilos.avisoAlerta} role="status" aria-live="assertive">
+        <div
+          className={estilos.avisoAlerta}
+          data-estilo={esSerpiente ? "romance" : "alerta"}
+          role="status"
+          aria-live="assertive"
+        >
           <span className={estilos.iconoAlerta} aria-hidden="true">
-            !
+            {esSerpiente ? "♥" : "!"}
           </span>
           <div className={estilos.textoAlerta}>
-            <p className={estilos.tituloAlerta}>New message</p>
-            <p className={estilos.subtituloAlerta}>{conversacion.subtitulo}</p>
+            <p className={estilos.tituloAlerta}>{tituloAlerta}</p>
+            <p className={estilos.subtituloAlerta}>{subtituloAlerta}</p>
           </div>
         </div>
       )}
 
-      {/* Leyendas interactivas en las pausas (frente a la abuelita y detrás del hombro) */}
+      {/* Breve descripción de la situación al hacer zoom a la persona en la cafetería */}
+      {faseIntro === "hombro" && textosIntro?.situacionTexto && (
+        <div className={estilos.tarjetaSituacion} role="status" aria-live="polite">
+          {textosIntro.situacionTitulo && (
+            <p className={estilos.tituloSituacion}>{textosIntro.situacionTitulo}</p>
+          )}
+          <p className={estilos.textoSituacion}>{textosIntro.situacionTexto}</p>
+        </div>
+      )}
+
+      {/* Leyendas interactivas en las pausas */}
       {esperandoAvance && (
         <button
           type="button"
@@ -658,9 +722,7 @@ function JuegoConversacion({
             avanzarIntro();
           }}
         >
-          {faseIntro === "alerta"
-            ? "Press any button to start"
-            : "Press any key to look at the phone"}
+          {faseIntro === "alerta" ? textoAvanzarAlerta : textoAvanzarZoom}
         </button>
       )}
 
@@ -715,7 +777,7 @@ function JuegoConversacion({
           ? "The scammer was stopped."
           : estadoJuego === "estafado"
             ? `${nombreAnimal} won this time.`
-            : "Choose grandma’s reply inside the phone."}
+            : (conversacion.introPanel?.instruccion ?? "Choose grandma’s reply inside the phone.")}
       </p>
 
       <p className="sr-only" aria-live="polite">

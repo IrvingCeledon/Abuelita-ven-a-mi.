@@ -4,9 +4,16 @@ import { Suspense, useRef, type RefObject } from "react";
 import { Canvas, useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { ORDEN, suavizar } from "@/components/escenario/medidas";
-import { GUION_ESTATICA, moverCamaraTrampa, TIEMPOS_INTRO } from "./camaraTrampa";
+import type { AnimalId } from "@/datos/animales";
+import {
+  GUION_ESTATICA,
+  moverCamaraTrampa,
+  posicionCamaraInicial,
+  TIEMPOS_INTRO,
+} from "./camaraTrampa";
 import ModeloAbuelita from "./ModeloAbuelita";
-import Telefono3D, { type CapasPantalla } from "./Telefono3D";
+import ModeloCafeteria from "./ModeloCafeteria";
+import Telefono3D, { type CapasPantalla, type VistaPreviaTelefono } from "./Telefono3D";
 import VidrioTrampa from "./VidrioTrampa";
 import {
   calcularColorFondo,
@@ -18,36 +25,52 @@ import {
 const DURACION_PULSO = 0.45;
 const DURACION_ALERTA_PULSO = 0.9;
 const LUZ_AMBIENTE_SEGURA = new THREE.Color("#FFF6E5");
+const LUZ_AMBIENTE_CAFE = new THREE.Color("#FFE8CC");
 const LUZ_AMBIENTE_AMENAZA = new THREE.Color("#B55336");
 
 type Props = ConEscenaTrampa & {
+  animal: AnimalId;
+  vistaPrevia: VistaPreviaTelefono;
   capasPantalla: RefObject<CapasPantalla>;
   independiente: boolean;
   alCambiarFase: (nuevaFase: FaseIntro) => void;
 };
 
 /**
- * Escena 3D de la trampa: coordina la estática sobre el animal, las pausas interactivas
- * (frente a la abuelita -> detrás del hombro -> zoom al celular) y la atmósfera de 5 estados.
+ * Escena 3D de la trampa: coordina la estática sobre el animal, el escenario 3D del animal elegido
+ * (abuelita para `avispa`, cafetería con corazones para `serpiente`), el teléfono 3D y la atmósfera de 5 estados.
  */
 export default function EscenaTrampa({
   escena,
+  animal,
+  vistaPrevia,
   capasPantalla,
   independiente,
   alCambiarFase,
 }: Props) {
+  const posInicial = posicionCamaraInicial(animal);
+
   return (
     <Canvas
       flat
       dpr={[1, 1.5]}
       gl={{ alpha: true, preserveDrawingBuffer: true }}
-      camera={{ fov: 34, position: [0.16, 0.28, -3.55] }}
+      camera={{ fov: 34, position: posInicial }}
     >
-      <DirectorTrampa escena={escena} alCambiarFase={alCambiarFase} />
-      <AtmosferaTrampa escena={escena} independiente={independiente} />
+      <DirectorTrampa escena={escena} animal={animal} alCambiarFase={alCambiarFase} />
+      <AtmosferaTrampa escena={escena} animal={animal} independiente={independiente} />
       <Suspense fallback={null}>
-        <ModeloAbuelita escena={escena} />
-        <Telefono3D escena={escena} capasPantalla={capasPantalla} />
+        {animal === "serpiente" ? (
+          <ModeloCafeteria escena={escena} />
+        ) : (
+          <ModeloAbuelita escena={escena} />
+        )}
+        <Telefono3D
+          escena={escena}
+          animal={animal}
+          vistaPrevia={vistaPrevia}
+          capasPantalla={capasPantalla}
+        />
       </Suspense>
       <VidrioTrampa escena={escena} />
     </Canvas>
@@ -117,24 +140,31 @@ function avanzarEscena(
  */
 function DirectorTrampa({
   escena,
+  animal,
   alCambiarFase,
-}: ConEscenaTrampa & { alCambiarFase: (nuevaFase: FaseIntro) => void }) {
+}: ConEscenaTrampa & { animal: AnimalId; alCambiarFase: (nuevaFase: FaseIntro) => void }) {
   useFrame(({ camera }, delta) => {
     const estado = escena.current;
     avanzarEscena(estado, delta, alCambiarFase);
-    moverCamaraTrampa(camera, estado.camaraAvance);
+    moverCamaraTrampa(camera, estado.camaraAvance, animal);
   }, ORDEN.carrusel);
 
   return null;
 }
 
 /** Controla el fondo transparente durante la estática inicial y los 5 tonos (Safe -> Scammed). */
-function AtmosferaTrampa({ escena, independiente }: ConEscenaTrampa & { independiente: boolean }) {
+function AtmosferaTrampa({
+  escena,
+  animal,
+  independiente,
+}: ConEscenaTrampa & { animal: AnimalId; independiente: boolean }) {
   const niebla = useRef<THREE.Fog>(null);
   const ambiental = useRef<THREE.AmbientLight>(null);
   const principal = useRef<THREE.DirectionalLight>(null);
+  const calidaCafe = useRef<THREE.PointLight>(null);
   const fondoColor = useRef(new THREE.Color("#EAEFD8"));
   const colorLuz = useRef(new THREE.Color());
+  const esSerpiente = animal === "serpiente";
 
   useFrame(({ scene }) => {
     const { colorBase, nivelActual, estaticaAvance, sinMovimiento } = escena.current;
@@ -147,34 +177,59 @@ function AtmosferaTrampa({ escena, independiente }: ConEscenaTrampa & { independ
 
     calcularColorFondo(fondoColor.current, colorBase, nivelActual);
     scene.background = fondoColor.current;
-    niebla.current?.color.copy(fondoColor.current);
+    if (niebla.current) {
+      niebla.current.color.copy(fondoColor.current);
+      // En la cafetería acercamos suavemente la niebla conforme sube la tensión para encerrar la escena
+      if (esSerpiente) {
+        const tension = THREE.MathUtils.clamp(nivelActual / 4, 0, 1);
+        niebla.current.near = THREE.MathUtils.lerp(7.5, 2.2, tension);
+        niebla.current.far = THREE.MathUtils.lerp(22.0, 9.5, tension);
+      }
+    }
 
     const tension = THREE.MathUtils.clamp(nivelActual / 4, 0, 1);
     const calma = 1 - tension;
 
     if (ambiental.current) {
-      ambiental.current.intensity = 0.55 + calma * 0.95;
-      colorLuz.current.copy(LUZ_AMBIENTE_SEGURA).lerp(LUZ_AMBIENTE_AMENAZA, tension * 0.85);
+      ambiental.current.intensity = (esSerpiente ? 0.62 : 0.55) + calma * 0.9;
+      colorLuz.current
+        .copy(esSerpiente ? LUZ_AMBIENTE_CAFE : LUZ_AMBIENTE_SEGURA)
+        .lerp(LUZ_AMBIENTE_AMENAZA, tension * 0.85);
       ambiental.current.color.copy(colorLuz.current);
     }
     if (principal.current) {
-      principal.current.intensity = 0.9 + calma * 0.9;
+      principal.current.intensity = (esSerpiente ? 0.75 : 0.9) + calma * 0.95;
+    }
+    if (calidaCafe.current) {
+      calidaCafe.current.intensity = 1.4 + calma * 1.4;
     }
   });
 
   return (
     <>
-      <fog ref={niebla} attach="fog" args={["#EAEFD8", 6.5, 14]} />
+      <fog
+        ref={niebla}
+        attach="fog"
+        args={["#EAEFD8", esSerpiente ? 7.5 : 6.5, esSerpiente ? 22 : 14]}
+      />
       <ambientLight ref={ambiental} intensity={1.35} color="#FFF6E5" />
-      {/* Luz frontal suave para que la cara feliz -> sorprendida de la abuelita se distinga */}
       <directionalLight
         ref={principal}
-        position={[1.8, 3.6, -4.2]}
+        position={esSerpiente ? [2.8, 4.4, -3.2] : [1.8, 3.6, -4.2]}
         intensity={1.6}
         color="#FFF6E5"
       />
-      {/* Contraluz cálido detrás del hombro */}
       <directionalLight position={[3.2, 3.0, 3.8]} intensity={0.95} color="#F2CFA0" />
+      {esSerpiente && (
+        <pointLight
+          ref={calidaCafe}
+          position={[0.2, 2.1, -0.4]}
+          intensity={2.4}
+          distance={9}
+          decay={1.8}
+          color="#FFD6A0"
+        />
+      )}
     </>
   );
 }

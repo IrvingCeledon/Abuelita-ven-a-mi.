@@ -6,10 +6,10 @@
  */
 .escenaFondo,
 .panel {
-  --vel-contorno-seguro: 5.0s;
+  --vel-contorno-seguro: 5s;
   --vel-contorno-cautela: 3.25s;
   --vel-contorno-duda: 2.75s;
-  --vel-contorno-peligro: 2.0s;
+  --vel-contorno-peligro: 2s;
 }
 
 .escenaFondo {
@@ -111,6 +111,83 @@
   font-weight: 700;
   color: #f29b38;
   line-height: 1.2;
+}
+
+/* Variante cálida con corazón para el aviso inicial de La Serpiente en la cafetería */
+.avisoAlerta[data-estilo="romance"] {
+  border-color: #ff758f;
+}
+
+.avisoAlerta[data-estilo="romance"] .iconoAlerta {
+  background: #f24464;
+  color: var(--crema);
+  font-size: 1.25rem;
+}
+
+.avisoAlerta[data-estilo="romance"] .subtituloAlerta {
+  color: #ff9eb0;
+}
+
+/* Breve descripción de la situación durante el zoom a la persona en la cafetería */
+.tarjetaSituacion {
+  position: absolute;
+  bottom: 7.4rem;
+  left: 50%;
+  z-index: 4;
+  width: min(37rem, 88vw);
+  padding: 1.15rem 1.6rem;
+  border: 2px solid color-mix(in srgb, var(--crema) 30%, transparent);
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--negro) 86%, transparent);
+  color: var(--crema);
+  text-align: center;
+  translate: -50% 0;
+  animation: brotarLeyenda 0.55s var(--salida) both;
+}
+
+.tituloSituacion {
+  margin-bottom: 0.3rem;
+  font-family: var(--fuente-titulo), sans-serif;
+  font-size: clamp(1.9rem, 2.8vw, 2.5rem);
+  font-weight: 900;
+  line-height: 1.05;
+  color: var(--lima);
+}
+
+.textoSituacion {
+  font-size: var(--letra);
+  font-weight: 500;
+  line-height: 1.42;
+  color: var(--crema);
+}
+
+/* Velo lateral suave para asegurar contraste del panel derecho sobre la cafetería 3D */
+.veloLectura {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  opacity: 0;
+  background: linear-gradient(
+    to right,
+    transparent 34%,
+    rgba(234, 239, 216, 0.82) 56%,
+    rgba(234, 239, 216, 0.94) 100%
+  );
+  transition: opacity 0.6s var(--salida);
+}
+
+.veloLectura[data-tono="oscuro"] {
+  background: linear-gradient(
+    to right,
+    transparent 34%,
+    rgba(15, 12, 10, 0.72) 56%,
+    rgba(15, 12, 10, 0.9) 100%
+  );
+}
+
+.veloLectura[data-visible="true"] {
+  opacity: 1;
 }
 
 /* Leyenda de pausa: "Press any button to start" / "Press any key to look at the phone" */
@@ -660,7 +737,7 @@
   width: 42px;
   height: 42px;
   border-radius: 99rem;
-  background: #d9aa55;
+  background: var(--acento-chat, #d9aa55);
   color: var(--negro);
   font-size: 20px;
   font-weight: 800;
@@ -685,7 +762,7 @@
 }
 
 .contactoEstado[data-escribiendo="true"] {
-  color: #d9aa55;
+  color: var(--acento-chat, #d9aa55);
   font-weight: 600;
 }
 
@@ -805,7 +882,7 @@
   margin: 0;
   font-size: 18px;
   letter-spacing: 0.18em;
-  color: #d9aa55;
+  color: var(--acento-chat, #d9aa55);
 }
 
 .bandejaOpciones {
@@ -840,7 +917,7 @@
   margin-bottom: 8px;
   font-size: 14px;
   font-weight: 700;
-  color: #d9aa55;
+  color: var(--acento-chat, #d9aa55);
 }
 
 .listaOpciones {
@@ -1111,6 +1188,7 @@
   .burbuja,
   .avisoAlerta,
   .iconoAlerta,
+  .tarjetaSituacion,
   .leyendaAvanzar,
   .botonSaltar,
   .flechaSaltarUno,
