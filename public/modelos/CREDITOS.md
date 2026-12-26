@@ -20,6 +20,8 @@ Origen: https://poly.pizza/m/FDG8rFhvv7
 
 `avispa.glb` está modificada: el original traía 6 vértices con pesos inválidos (NaN) y se repararon.
 
+`rata.glb` está modificada: se le agregaron ojos (con un pequeño brillo mate), boca con incisivos y bigotes unidos al esqueleto de la cabeza (`Head` y `Neck`) para que se muevan con todas sus animaciones.
+
 `estafador.glb` es «Man» modificado: se le pusieron huesos y se sentó. `Man.glb` es el original y el sitio no lo usa.
 
 `abuelita.glb` es `abuelita.dlb` modificado: se convirtió a `.glb`, se le agregaron huesos en torso, cabeza y brazos, se animaron sus ojos y boca originales con morph targets (`feliz`, `sorprendida`, `parpadeo`) y se separaron las manos para el zoom al teléfono. `abuelita.dlb` es el original sin usar.
