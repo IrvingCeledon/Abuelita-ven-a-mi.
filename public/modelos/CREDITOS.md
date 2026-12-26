@@ -26,7 +26,7 @@ Origen: https://poly.pizza/m/FDG8rFhvv7
 
 `abuelita.glb` es `abuelita.dlb` modificado: se convirtió a `.glb`, se le agregaron huesos en torso, cabeza y brazos, se animaron sus ojos y boca originales con morph targets (`feliz`, `sorprendida`, `parpadeo`) y se separaron las manos para el zoom al teléfono. `abuelita.dlb` es el original sin usar.
 
-`coffe_shop.glb` está modificado: se convirtió a ejes Y-up centrado en la persona sentada en la barra, se escaló para emparejarse con `mobil.glb`, se agregaron huesos a la persona de la barra (`personaBarra`) para animar su torso, cabeza y brazos sosteniendo el teléfono, y se optimizó geometría y materiales fuera de cuadro para web.
+`coffe_shop.glb` está modificado: se convirtió a ejes Y-up centrado en la persona sentada en la barra, se escaló para emparejarse con `mobil.glb`, se agregaron huesos a la persona de la barra (`personaBarra`) para animar su torso, cabeza y brazos sosteniendo el teléfono, se le agregó boca y labios unidos al hueso `cabeza`, y se optimizó geometría y materiales fuera de cuadro para web.
 
 # Letras
 
