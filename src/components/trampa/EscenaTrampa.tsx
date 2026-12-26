@@ -11,8 +11,10 @@ import {
   posicionCamaraInicial,
   TIEMPOS_INTRO,
 } from "./camaraTrampa";
+import Laptop3D from "./Laptop3D";
 import ModeloAbuelita from "./ModeloAbuelita";
 import ModeloCafeteria from "./ModeloCafeteria";
+import ModeloCafeteriaRata from "./ModeloCafeteriaRata";
 import Telefono3D, { type CapasPantalla, type VistaPreviaTelefono } from "./Telefono3D";
 import VidrioTrampa from "./VidrioTrampa";
 import {
@@ -38,7 +40,8 @@ type Props = ConEscenaTrampa & {
 
 /**
  * Escena 3D de la trampa: coordina la estática sobre el animal, el escenario 3D del animal elegido
- * (abuelita para `avispa`, cafetería con corazones para `serpiente`), el teléfono 3D y la atmósfera de 5 estados.
+ * (abuelita para `avispa`, cafetería con corazones para `serpiente`, constructor con laptop para `rata`),
+ * el dispositivo 3D y la atmósfera de 5 estados.
  */
 export default function EscenaTrampa({
   escena,
@@ -60,17 +63,26 @@ export default function EscenaTrampa({
       <DirectorTrampa escena={escena} animal={animal} alCambiarFase={alCambiarFase} />
       <AtmosferaTrampa escena={escena} animal={animal} independiente={independiente} />
       <Suspense fallback={null}>
-        {animal === "serpiente" ? (
-          <ModeloCafeteria escena={escena} />
+        {animal === "rata" ? (
+          <>
+            <ModeloCafeteriaRata escena={escena} />
+            <Laptop3D escena={escena} vistaPrevia={vistaPrevia} capasPantalla={capasPantalla} />
+          </>
         ) : (
-          <ModeloAbuelita escena={escena} />
+          <>
+            {animal === "serpiente" ? (
+              <ModeloCafeteria escena={escena} />
+            ) : (
+              <ModeloAbuelita escena={escena} />
+            )}
+            <Telefono3D
+              escena={escena}
+              animal={animal}
+              vistaPrevia={vistaPrevia}
+              capasPantalla={capasPantalla}
+            />
+          </>
         )}
-        <Telefono3D
-          escena={escena}
-          animal={animal}
-          vistaPrevia={vistaPrevia}
-          capasPantalla={capasPantalla}
-        />
       </Suspense>
       <VidrioTrampa escena={escena} />
     </Canvas>
@@ -164,7 +176,8 @@ function AtmosferaTrampa({
   const calidaCafe = useRef<THREE.PointLight>(null);
   const fondoColor = useRef(new THREE.Color("#EAEFD8"));
   const colorLuz = useRef(new THREE.Color());
-  const esSerpiente = animal === "serpiente";
+  const esCafeteria = animal === "serpiente" || animal === "rata";
+  const esRata = animal === "rata";
 
   useFrame(({ scene }) => {
     const { colorBase, nivelActual, estaticaAvance, sinMovimiento } = escena.current;
@@ -180,7 +193,7 @@ function AtmosferaTrampa({
     if (niebla.current) {
       niebla.current.color.copy(fondoColor.current);
       // En la cafetería acercamos suavemente la niebla conforme sube la tensión para encerrar la escena
-      if (esSerpiente) {
+      if (esCafeteria) {
         const tension = THREE.MathUtils.clamp(nivelActual / 4, 0, 1);
         niebla.current.near = THREE.MathUtils.lerp(7.5, 2.2, tension);
         niebla.current.far = THREE.MathUtils.lerp(22.0, 9.5, tension);
@@ -191,14 +204,14 @@ function AtmosferaTrampa({
     const calma = 1 - tension;
 
     if (ambiental.current) {
-      ambiental.current.intensity = (esSerpiente ? 0.62 : 0.55) + calma * 0.9;
+      ambiental.current.intensity = (esCafeteria ? 0.62 : 0.55) + calma * 0.9;
       colorLuz.current
-        .copy(esSerpiente ? LUZ_AMBIENTE_CAFE : LUZ_AMBIENTE_SEGURA)
+        .copy(esCafeteria ? LUZ_AMBIENTE_CAFE : LUZ_AMBIENTE_SEGURA)
         .lerp(LUZ_AMBIENTE_AMENAZA, tension * 0.85);
       ambiental.current.color.copy(colorLuz.current);
     }
     if (principal.current) {
-      principal.current.intensity = (esSerpiente ? 0.75 : 0.9) + calma * 0.95;
+      principal.current.intensity = (esCafeteria ? 0.75 : 0.9) + calma * 0.95;
     }
     if (calidaCafe.current) {
       calidaCafe.current.intensity = 1.4 + calma * 1.4;
@@ -210,20 +223,20 @@ function AtmosferaTrampa({
       <fog
         ref={niebla}
         attach="fog"
-        args={["#EAEFD8", esSerpiente ? 7.5 : 6.5, esSerpiente ? 22 : 14]}
+        args={["#EAEFD8", esCafeteria ? 7.5 : 6.5, esCafeteria ? 22 : 14]}
       />
       <ambientLight ref={ambiental} intensity={1.35} color="#FFF6E5" />
       <directionalLight
         ref={principal}
-        position={esSerpiente ? [2.8, 4.4, -3.2] : [1.8, 3.6, -4.2]}
+        position={esCafeteria ? [2.8, 4.4, -3.2] : [1.8, 3.6, -4.2]}
         intensity={1.6}
         color="#FFF6E5"
       />
       <directionalLight position={[3.2, 3.0, 3.8]} intensity={0.95} color="#F2CFA0" />
-      {esSerpiente && (
+      {esCafeteria && (
         <pointLight
           ref={calidaCafe}
-          position={[0.2, 2.1, -0.4]}
+          position={esRata ? [0.4, 2.2, -1.1] : [0.2, 2.1, -0.4]}
           intensity={2.4}
           distance={9}
           decay={1.8}

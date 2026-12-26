@@ -73,6 +73,31 @@ const PARADAS_ZOOM_SERPIENTE: ParadaCamara[] = [
   { camara: [0.26, 0.14, 0.22], mira: [0.41, -0.03, -0.76] },
 ];
 
+/* ---------- Recorrido de La Rata (Constructor con laptop en la cafetería) ---------- */
+
+/**
+ * Tramo 1 (`camaraAvance` de 0 a 1):
+ * - 0.0: Plano amplio del constructor en su sillón con la laptop frente a él y los avisos de virus encima.
+ * - 1.0: Acercamiento al obrero frente a su laptop mientras aparece la tarjeta de contexto del foro.
+ */
+const PARADAS_HOMBRO_RATA: ParadaCamara[] = [
+  { camara: [2.75, 1.05, -4.35], mira: [-0.08, -0.22, -0.55] },
+  { camara: [2.35, 0.88, -3.85], mira: [-0.07, -0.08, -0.64] },
+  { camara: [1.95, 0.72, -3.35], mira: [-0.06, 0.04, -0.72] },
+];
+
+/**
+ * Tramo 2 (`camaraAvance` de 1 a 2):
+ * - 1.0: Acercamiento al constructor y su laptop.
+ * - 2.0: Encuadre perpendicular de la pantalla de la laptop a la izquierda dejando libre el panel derecho.
+ */
+const PARADAS_ZOOM_RATA: ParadaCamara[] = [
+  { camara: [1.95, 0.72, -3.35], mira: [-0.06, 0.04, -0.72] },
+  { camara: [1.5, 0.36, -1.55], mira: [0.06, -0.22, -1.35] },
+  { camara: [0.88, 0.12, -0.58], mira: [0.2, -0.33, -1.54] },
+  { camara: [0.28, -0.05, -0.26], mira: [0.28, -0.35, -1.59] },
+];
+
 const curva = (puntos: Punto[]) =>
   new THREE.CatmullRomCurve3(puntos.map((p) => new THREE.Vector3(...p)));
 
@@ -96,9 +121,12 @@ function crearCurvas(tramo1: ParadaCamara[], tramo2: ParadaCamara[]): CurvasEsce
 
 const CURVAS_AVISPA = crearCurvas(PARADAS_HOMBRO_AVISPA, PARADAS_ZOOM_AVISPA);
 const CURVAS_SERPIENTE = crearCurvas(PARADAS_HOMBRO_SERPIENTE, PARADAS_ZOOM_SERPIENTE);
+const CURVAS_RATA = crearCurvas(PARADAS_HOMBRO_RATA, PARADAS_ZOOM_RATA);
 
 function obtenerCurvas(animal: AnimalId): CurvasEscena {
-  return animal === "serpiente" ? CURVAS_SERPIENTE : CURVAS_AVISPA;
+  if (animal === "serpiente") return CURVAS_SERPIENTE;
+  if (animal === "rata") return CURVAS_RATA;
+  return CURVAS_AVISPA;
 }
 
 /** Posición inicial de la cámara para el `<Canvas>` de cada escenario. */

@@ -8,7 +8,7 @@ export const metadata: Metadata = {
 
 /**
  * Ruta directa para probar las trampas sin pasar por la portada ni el carrusel.
- * Soporta `?animal=avispa` o `?animal=serpiente` (por defecto `avispa`).
+ * Soporta `?animal=avispa`, `?animal=serpiente` o `?animal=rata` (por defecto `avispa`).
  */
 export default function PaginaTrampa() {
   return (

@@ -128,6 +128,21 @@
   color: #ff9eb0;
 }
 
+/* Variante de alerta falsa de virus para La Rata en la laptop del constructor */
+.avisoAlerta[data-estilo="virus"] {
+  border-color: #6fa3d8;
+}
+
+.avisoAlerta[data-estilo="virus"] .iconoAlerta {
+  background: #f24464;
+  color: var(--crema);
+  font-size: 1.3rem;
+}
+
+.avisoAlerta[data-estilo="virus"] .subtituloAlerta {
+  color: #9ec5ec;
+}
+
 /* Breve descripción de la situación durante el zoom a la persona en la cafetería */
 .tarjetaSituacion {
   position: absolute;
@@ -1060,9 +1075,283 @@
   animation-delay: 0.9s;
 }
 
-.telefonoPantalla[data-alerta="estafado"] .chatTerminado {
+.telefonoPantalla[data-alerta="estafado"] .chatTerminado,
+.laptopPantalla[data-alerta="estafado"] .chatTerminado {
   border: 2px solid #f24464;
   box-shadow: 0 0 12px rgba(242, 68, 100, 0.45);
+}
+
+/* ---------- Pantalla de la laptop 3D (600 × 460 px proyectados en `Laptop3D`) ---------- */
+
+.laptopPantalla {
+  --tam-chat: 14.5px;
+  --tam-opcion: 13.5px;
+
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 600px;
+  height: 460px;
+  overflow: hidden;
+  border-radius: 10px;
+  background: #14181f;
+  color: var(--crema);
+  font-family: var(--fuente-texto), sans-serif;
+  box-shadow: inset 0 0 0 1px rgba(251, 243, 230, 0.16);
+}
+
+.laptopPantalla[data-grande="true"] {
+  --tam-chat: 20px;
+  --tam-opcion: 20px;
+}
+
+.laptopPantalla[data-alerta="peligro"]::after,
+.laptopPantalla[data-alerta="estafado"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(
+    to bottom,
+    rgba(255, 255, 255, 0.035) 0px,
+    rgba(255, 255, 255, 0.035) 1px,
+    transparent 2px,
+    transparent 4px
+  );
+}
+
+.laptopBarra {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 12px;
+  border-bottom: 1px solid rgba(251, 243, 230, 0.1);
+  background: #1d232e;
+}
+
+.laptopPuntos {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.puntoRojo,
+.puntoAmbar,
+.puntoVerde {
+  width: 9px;
+  height: 9px;
+  border-radius: 99rem;
+}
+
+.puntoRojo {
+  background: #f24464;
+}
+
+.puntoAmbar {
+  background: #f29b38;
+}
+
+.puntoVerde {
+  background: #7bba92;
+}
+
+.laptopUrl {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  padding: 4px 10px;
+  border-radius: 99rem;
+  background: #10141b;
+  color: rgba(251, 243, 230, 0.78);
+  font-size: 12.5px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.laptopEncabezado {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 14px;
+  border-bottom: 1px solid rgba(251, 243, 230, 0.1);
+  background: #1a202a;
+}
+
+.laptopEncabezado .avatar {
+  width: 34px;
+  height: 34px;
+  font-size: 16px;
+}
+
+.laptopEncabezado .contactoNombre {
+  font-size: 15px;
+}
+
+.laptopEncabezado .contactoEstado {
+  font-size: 12.5px;
+}
+
+.etiquetaVirus {
+  padding: 4px 9px;
+  border: 1px solid rgba(242, 68, 100, 0.75);
+  border-radius: 99rem;
+  background: rgba(242, 68, 100, 0.2);
+  color: #ff9eab;
+  font-size: 11.5px;
+  font-weight: 800;
+  flex-shrink: 0;
+}
+
+.contextoForo {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 14px;
+  border-bottom: 1px solid rgba(251, 243, 230, 0.1);
+  background: rgba(242, 68, 100, 0.12);
+  font-size: 12px;
+  line-height: 1.3;
+}
+
+.contextoAlerta {
+  color: #ff9eab;
+  font-weight: 800;
+}
+
+.contextoPost {
+  color: rgba(251, 243, 230, 0.78);
+  font-weight: 500;
+}
+
+.laptopHilo {
+  flex: 1;
+  min-height: 92px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 14px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(251, 243, 230, 0.25) transparent;
+}
+
+.laptopPantalla .burbuja {
+  max-width: 88%;
+  padding: 8px 12px;
+}
+
+.laptopPantalla .burbuja[data-autor="estafador"] {
+  background: #232b38;
+}
+
+.laptopBandeja {
+  max-height: 52%;
+  overflow-y: auto;
+  padding: 8px 12px 10px;
+  border-top: 1px solid rgba(251, 243, 230, 0.14);
+  background: #181e28;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(251, 243, 230, 0.25) transparent;
+  opacity: 1;
+  transform: translateY(0);
+  transition:
+    max-height 0.55s var(--salida),
+    opacity 0.4s var(--salida),
+    transform 0.5s var(--salida),
+    padding 0.45s var(--salida);
+}
+
+.laptopBandeja[data-visible="false"] {
+  max-height: 0;
+  padding-top: 0;
+  padding-bottom: 0;
+  border-top-color: transparent;
+  overflow: hidden;
+  opacity: 0;
+  transform: translateY(18px);
+}
+
+.laptopListaOpciones {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.laptopPantalla .opcionBoton {
+  padding: 7px 11px;
+  border-radius: 10px;
+  background: #232c3a;
+}
+
+@media (hover: hover) {
+  .laptopPantalla .opcionBoton:not(:disabled):hover {
+    border-color: var(--lima);
+    background: #2e394b;
+  }
+}
+
+.laptopPantalla[data-alerta="seguro"] .opcionBoton {
+  animation: contornoSeguro var(--vel-contorno-seguro) ease-in-out infinite;
+}
+
+.laptopPantalla[data-alerta="cautela"] .opcionBoton {
+  animation: contornoCautela var(--vel-contorno-cautela) ease-in-out infinite;
+}
+
+.laptopPantalla[data-alerta="duda"] .opcionBoton {
+  animation: contornoDuda var(--vel-contorno-duda) linear infinite;
+}
+
+.laptopPantalla[data-alerta="peligro"] .opcionBoton {
+  animation: contornoPeligro var(--vel-contorno-peligro) linear infinite;
+}
+
+.laptopPantalla[data-alerta="seguro"] .opcionBoton:nth-child(2) {
+  animation-delay: 1.3s;
+}
+.laptopPantalla[data-alerta="seguro"] .opcionBoton:nth-child(3) {
+  animation-delay: 2.7s;
+}
+.laptopPantalla[data-alerta="seguro"] .opcionBoton:nth-child(4) {
+  animation-delay: 4s;
+}
+
+.laptopPantalla[data-alerta="cautela"] .opcionBoton:nth-child(2) {
+  animation-delay: 0.75s;
+}
+.laptopPantalla[data-alerta="cautela"] .opcionBoton:nth-child(3) {
+  animation-delay: 1.55s;
+}
+.laptopPantalla[data-alerta="cautela"] .opcionBoton:nth-child(4) {
+  animation-delay: 2.3s;
+}
+
+.laptopPantalla[data-alerta="duda"] .opcionBoton:nth-child(2) {
+  animation-duration: 1.85s;
+  animation-delay: 0.42s;
+}
+.laptopPantalla[data-alerta="duda"] .opcionBoton:nth-child(3) {
+  animation-duration: 2.35s;
+  animation-delay: 0.95s;
+}
+.laptopPantalla[data-alerta="duda"] .opcionBoton:nth-child(4) {
+  animation-duration: 1.7s;
+  animation-delay: 1.3s;
+}
+
+.laptopPantalla[data-alerta="peligro"] .opcionBoton:nth-child(2) {
+  animation-duration: 1.15s;
+  animation-delay: 0.25s;
+}
+.laptopPantalla[data-alerta="peligro"] .opcionBoton:nth-child(3) {
+  animation-duration: 1.55s;
+  animation-delay: 0.65s;
+}
+.laptopPantalla[data-alerta="peligro"] .opcionBoton:nth-child(4) {
+  animation-duration: 1.25s;
+  animation-delay: 0.9s;
 }
 
 .opcionBoton:focus-visible {
@@ -1236,27 +1525,32 @@
   .flechaSaltarUno,
   .flechaSaltarDos,
   .telefonoPantalla .opcionBoton,
+  .laptopPantalla .opcionBoton,
   .itemTrampa[data-actual="true"] {
     animation: none;
   }
 
   .panel[data-alerta="seguro"] .itemTrampa[data-actual="true"],
-  .telefonoPantalla[data-alerta="seguro"] .opcionBoton {
+  .telefonoPantalla[data-alerta="seguro"] .opcionBoton,
+  .laptopPantalla[data-alerta="seguro"] .opcionBoton {
     border-color: rgba(206, 242, 128, 0.6);
   }
 
   .panel[data-alerta="cautela"] .itemTrampa[data-actual="true"],
-  .telefonoPantalla[data-alerta="cautela"] .opcionBoton {
+  .telefonoPantalla[data-alerta="cautela"] .opcionBoton,
+  .laptopPantalla[data-alerta="cautela"] .opcionBoton {
     border-color: rgba(217, 170, 85, 0.75);
   }
 
   .panel[data-alerta="duda"] .itemTrampa[data-actual="true"],
-  .telefonoPantalla[data-alerta="duda"] .opcionBoton {
+  .telefonoPantalla[data-alerta="duda"] .opcionBoton,
+  .laptopPantalla[data-alerta="duda"] .opcionBoton {
     border-color: rgba(235, 122, 60, 0.85);
   }
 
   .panel[data-alerta="peligro"] .itemTrampa[data-actual="true"],
-  .telefonoPantalla[data-alerta="peligro"] .opcionBoton {
+  .telefonoPantalla[data-alerta="peligro"] .opcionBoton,
+  .laptopPantalla[data-alerta="peligro"] .opcionBoton {
     border-color: #f24464;
   }
 

@@ -54,9 +54,20 @@ export type EscenaIntroTrampa = {
   situacionTexto?: string;
 };
 
+/** Contexto visible en la parte superior del navegador de la laptop (foro + alerta). */
+export type ContextoForo = {
+  dominio: string;
+  alerta: string;
+  publicacionUsuario: string;
+};
+
 /** Conversación interactiva completa para un animal. */
 export type ConversacionTrampa = {
   animal: AnimalId;
+  /** Dispositivo 3D que usa el personaje en su escenario (por defecto teléfono). */
+  dispositivo?: "telefono" | "laptop";
+  /** Contexto breve del hilo del foro cuando el escenario ocurre en una laptop. */
+  contextoForo?: ContextoForo;
   /** Nombre o número que aparece arriba en la app de mensajería. */
   contacto: string;
   /** Línea secundaria bajo el contacto, como en un chat real. */
@@ -409,6 +420,193 @@ export const CONVERSACIONES: Partial<Record<AnimalId, ConversacionTrampa>> = {
     cierreEstafado: "Alex Rivera deleted their account.",
     accion:
       "Never send money, wire transfers, or gift cards to someone you haven’t met in person. Always talk it through with a friend or family member first.",
+  },
+  rata: {
+    animal: "rata",
+    dispositivo: "laptop",
+    contextoForo: {
+      dominio: "deals-forum.example.com/streaming-promo",
+      alerta: "Pop-up warning: “3 critical viruses found on this PC!”",
+      publicacionUsuario:
+        "You posted: “Clicked the streaming promo link here and got a virus pop-up—anyone know how to clear it?”",
+    },
+    contacto: "TechHelper_Sam",
+    subtitulo: "Forum reply · Offered to help 10s ago",
+    avatar: "S",
+    horaBarra: "3:21 PM",
+    introPanel: {
+      titulo: "Read carefully before replying",
+      texto:
+        "A loud virus pop-up hit your laptop after clicking a streaming promo link. Choose how to answer the stranger offering help.",
+      instruccion: "Choose your reply inside the laptop.",
+      victoriaPasoFinal: "You stayed safe from The Rat",
+    },
+    escenaIntro: {
+      tituloAlerta: "Virus Warning · 1 new forum reply",
+      subtituloAlerta: "TechHelper_Sam offered to fix your laptop",
+      avanzarAlerta: "Press any key to get closer",
+      situacionTitulo: "One promo link, one scary pop-up",
+      situacionTexto:
+        "You clicked a streaming promo link in a forum and a loud virus warning popped up. You asked for help in the same thread—and someone offered to fix it right away.",
+      avanzarZoom: "Press any key to look at the laptop",
+    },
+    pasos: [
+      {
+        id: "ayuda-inmediata",
+        mensajeEstafador:
+          "Hey! Saw your comment on the promo thread. Don't close that tab or restart—that virus steals banking passwords in minutes. I fix these every day, I can walk you through cleaning it right now for free.",
+        hora: "3:18 PM",
+        senal: "Fake virus & instant rescue",
+        explicacion:
+          "Scammers post the bait link and wait in the same thread pretending to be helpful strangers. A browser warning is just a webpage—closing the tab removes it.",
+        pista:
+          "Notice how fast a stranger jumped in to help on the exact same post where the shady promo link came from.",
+        opciones: [
+          {
+            id: "seguir-instrucciones-foro",
+            texto: "Oh man, thanks! I won't touch anything—tell me what I need to do first.",
+            tipo: "fail",
+            respuestaEstafador:
+              "Good call, stay calm. You caught it just in time—here is the quick fix...",
+            comentario:
+              "Careful: trusting a stranger who appeared right under a shady link lets them guide you deeper into their trap.",
+          },
+          {
+            id: "dudar-diagnostico",
+            texto:
+              "Wait—how do you know what virus it is just from my comment? It only popped up in my browser.",
+            tipo: "pass",
+            respuestaEstafador:
+              "I've seen that exact streaming pop-up all week, trust me it hides in your system files too!",
+            comentario:
+              "Good question. Nobody can diagnose your laptop from a single forum comment—they’re trying to keep you scared.",
+          },
+          {
+            id: "cerrar-pestana-bloquear",
+            texto:
+              "This is just a fake browser pop-up from that promo link. I'm closing the browser and leaving this thread.",
+            tipo: "jaque",
+            respuestaEstafador: "Wait, don't close it! You'll lose all your—",
+            comentario:
+              "Checkmate! Fake virus alerts live inside the webpage—closing the browser and ignoring forum “helpers” stops The Rat on the spot.",
+          },
+          {
+            id: "compartir-contrasena-laptop",
+            texto:
+              "Thank you so much! Here is my email and laptop login password so you can check it right away.",
+            tipo: "death",
+            respuestaEstafador: "Got them, thanks! Leave your laptop on while I log in.",
+            comentario:
+              "Fatal mistake: sharing your login password hands a stranger full access to your accounts and files in seconds.",
+          },
+        ],
+      },
+      {
+        id: "instalar-acceso-remoto",
+        mensajeEstafador:
+          "It's super easy: download QuickFix Remote from fix-tools.example.com and send me the 9-digit code on your screen. That way I can jump in and clean the virus for you in two minutes.",
+        hora: "3:19 PM",
+        senal: "Remote-access program",
+        explicacion:
+          "Remote-access apps let a stranger control your mouse, keyboard, and saved passwords from anywhere. Never install one for someone you met online.",
+        pista:
+          "Ask yourself why a friendly stranger in a forum wants you to install a remote-control app and send an access code.",
+        opciones: [
+          {
+            id: "negar-control-remoto",
+            texto:
+              "I'm not comfortable letting someone control my laptop remotely. Can't I just run my own antivirus?",
+            tipo: "pass",
+            respuestaEstafador:
+              "Built-in antivirus won't catch this one—and the countdown on your screen is already ticking!",
+            comentario:
+              "Smart boundary. Refusing remote access keeps the scammer locked outside your computer.",
+          },
+          {
+            id: "instalar-y-enviar-codigo",
+            texto:
+              "Okay, I installed QuickFix Remote—the code is 482-917-305. Go ahead and clean it!",
+            tipo: "death",
+            respuestaEstafador:
+              "Connected! Don't touch your mouse while I open your browser and files.",
+            comentario:
+              "Fatal mistake: once you share a remote-access code, the scammer controls your entire computer—passwords, banking, and all.",
+          },
+          {
+            id: "descargar-enlace-extrano",
+            texto: "I just downloaded the file from your link. What does the code screen look like?",
+            tipo: "fail",
+            respuestaEstafador:
+              "Awesome! Double-click it, hit Allow on every prompt, and read me the numbers...",
+            comentario:
+              "Risky move: downloading files from a stranger’s link can infect your computer even before you share a code.",
+          },
+          {
+            id: "rechazar-programa-salir",
+            texto:
+              "Nobody from a forum is getting remote access to my laptop. I'm closing the warning and blocking you.",
+            tipo: "jaque",
+            respuestaEstafador: "Hold on, I'm only trying to help—",
+            comentario:
+              "Checkmate! Refusing to install remote-access software cuts off The Rat’s only way into your laptop.",
+          },
+        ],
+      },
+      {
+        id: "panico-y-banco",
+        mensajeEstafador:
+          "Look, my scanner shows your bank login is already exposed! Open your bank page or enter your card into the free cleaner right now, or your laptop locks permanently in 5 minutes.",
+        hora: "3:21 PM",
+        senal: "Panic & fake cleanup fee",
+        explicacion:
+          "Fake countdowns and threats about locked files are built to trigger panic. Real security tools never ask for your bank login or card to clear a virus.",
+        pista:
+          "Look at the 5-minute threat and the sudden push to open your bank or type in your card number.",
+        opciones: [
+          {
+            id: "exponer-escaneo-falso",
+            texto:
+              "You can't scan my laptop from a forum chat, and real tech support never asks for my bank or card. We're done.",
+            tipo: "jaque",
+            respuestaEstafador: "Whatever, good luck with your broken laptop—",
+            comentario:
+              "Checkmate! Calling out the impossible “remote scan” and protecting your banking details shuts down the scam completely.",
+          },
+          {
+            id: "preguntar-costo-limpiador",
+            texto:
+              "Wait, is the cleaner really free or how much does it cost? I can't afford to lose my work files.",
+            tipo: "fail",
+            respuestaEstafador:
+              "Just $29.99 with your card and I'll stay on screen to unlock everything for you...",
+            comentario:
+              "Careful: letting the fear work and asking about the price keeps you hooked while they push for your card.",
+          },
+          {
+            id: "ingresar-tarjeta-y-banco",
+            texto:
+              "Okay, I'm typing my card into the cleaner now and opening my bank so you can check it!",
+            tipo: "death",
+            respuestaEstafador: "Perfect, keep that bank tab open and don't move the mouse.",
+            comentario:
+              "Once a scammer has your card or sees your open bank session, they can drain your account in minutes.",
+          },
+          {
+            id: "ignorar-cuenta-regresiva",
+            texto:
+              "Five minutes to lock my laptop? That sounds completely fake. I'm closing the browser and asking a real repair shop if needed.",
+            tipo: "pass",
+            respuestaEstafador: "Fine, don't say I didn't warn you...",
+            comentario:
+              "Well done! Ignoring fake countdowns and keeping your financial info private leaves the scammer with nothing.",
+          },
+        ],
+      },
+    ],
+    cierreVictoria: "TechHelper_Sam deleted their forum account.",
+    cierreEstafado: "Remote session started · TechHelper_Sam took control.",
+    accion:
+      "Close the warning tab and don’t install anything. Never give a stranger remote access, passwords, or your card to “fix” a computer.",
   },
 };
 

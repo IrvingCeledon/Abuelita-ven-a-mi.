@@ -15,6 +15,7 @@ import {
   type TipoOpcion,
 } from "@/datos/mensajes";
 import { TIEMPOS_INTRO } from "./camaraTrampa";
+import ChatLaptop from "./ChatLaptop";
 import ChatTelefono, { type BurbujaChat } from "./ChatTelefono";
 import {
   compartirEnRed,
@@ -150,6 +151,9 @@ function JuegoConversacion({
 }: PropsJuego) {
   const sinMovimiento = useSinMovimiento();
   const esSerpiente = animal === "serpiente";
+  const esRata = animal === "rata";
+  const esCafeteria = esSerpiente || esRata;
+  const usaLaptop = conversacion.dispositivo === "laptop";
   const [contenedorPortal, setContenedorPortal] = useState<Element | null>(null);
   const [faseIntro, setFaseIntro] = useState<FaseIntro>(sinMovimiento ? "jugando" : "estatica");
   const [leyendaLista, setLeyendaLista] = useState(false);
@@ -659,7 +663,7 @@ function JuegoConversacion({
         independiente={independiente}
         alCambiarFase={alCambiarFase}
       />
-      {esSerpiente && (
+      {esCafeteria && (
         <div
           className={estilos.veloLectura}
           data-visible={jugandoActivo}
@@ -685,37 +689,57 @@ function JuegoConversacion({
             }}
             className={estilos.proyeccionObjeto}
           >
-            <ChatTelefono
-              contacto={conversacion.contacto}
-              subtitulo={conversacion.subtitulo}
-              avatar={conversacion.avatar}
-              horaBarra={conversacion.horaBarra}
-              colorAcento={colorAnimal}
-              mensajes={mensajes}
-              opciones={pasoActual.opciones}
-              estadoJuego={estadoJuego}
-              escribiendo={escribiendo}
-              estadoAlerta={alertaActual.id}
-              mostrarOpciones={jugandoActivo}
-              textoGrande={textoGrande}
-              sinMovimiento={sinMovimiento}
-              alCambiarTextoGrande={() => setTextoGrande((g) => !g)}
-              alElegir={alElegirOpcion}
-            />
+            {usaLaptop ? (
+              <ChatLaptop
+                contacto={conversacion.contacto}
+                subtitulo={conversacion.subtitulo}
+                avatar={conversacion.avatar}
+                colorAcento={colorAnimal}
+                contextoForo={conversacion.contextoForo}
+                mensajes={mensajes}
+                opciones={pasoActual.opciones}
+                estadoJuego={estadoJuego}
+                escribiendo={escribiendo}
+                estadoAlerta={alertaActual.id}
+                mostrarOpciones={jugandoActivo}
+                textoGrande={textoGrande}
+                sinMovimiento={sinMovimiento}
+                alCambiarTextoGrande={() => setTextoGrande((g) => !g)}
+                alElegir={alElegirOpcion}
+              />
+            ) : (
+              <ChatTelefono
+                contacto={conversacion.contacto}
+                subtitulo={conversacion.subtitulo}
+                avatar={conversacion.avatar}
+                horaBarra={conversacion.horaBarra}
+                colorAcento={colorAnimal}
+                mensajes={mensajes}
+                opciones={pasoActual.opciones}
+                estadoJuego={estadoJuego}
+                escribiendo={escribiendo}
+                estadoAlerta={alertaActual.id}
+                mostrarOpciones={jugandoActivo}
+                textoGrande={textoGrande}
+                sinMovimiento={sinMovimiento}
+                alCambiarTextoGrande={() => setTextoGrande((g) => !g)}
+                alElegir={alElegirOpcion}
+              />
+            )}
           </div>
         </div>
       </div>
 
-      {/* Aviso visual inicial cuando entra el primer mensaje (alerta en avispa, corazón cálido en serpiente) */}
+      {/* Aviso visual inicial cuando entra el primer mensaje (alerta en avispa, corazón en serpiente, virus en rata) */}
       {faseIntro === "alerta" && (
         <div
           className={estilos.avisoAlerta}
-          data-estilo={esSerpiente ? "romance" : "alerta"}
+          data-estilo={esSerpiente ? "romance" : esRata ? "virus" : "alerta"}
           role="status"
           aria-live="assertive"
         >
           <span className={estilos.iconoAlerta} aria-hidden="true">
-            {esSerpiente ? "♥" : "!"}
+            {esSerpiente ? "♥" : esRata ? "⚠" : "!"}
           </span>
           <div className={estilos.textoAlerta}>
             <p className={estilos.tituloAlerta}>{tituloAlerta}</p>
