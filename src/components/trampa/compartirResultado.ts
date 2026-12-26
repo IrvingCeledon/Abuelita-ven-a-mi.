@@ -1,7 +1,9 @@
+import type { EstadoAlerta } from "./estadoTrampa";
+
 /** Estado de cada trampa para construir el resumen y la captura compartible. */
 export type ResumenTrampa = {
   senal: string;
-  estado: "pendiente" | "progreso" | "jaque";
+  estado: "pendiente" | "jaque" | "pass" | "fail" | "death";
 };
 
 /** Datos necesarios para armar el texto y la captura final al presionar "Show it to someone". */
@@ -9,31 +11,36 @@ export type DatosCompartir = {
   nombreAnimal: string;
   colorAnimal: string;
   resultado: "ganado" | "estafado";
-  peligroFinal: number;
-  maxPeligro: number;
+  estadoFinal: EstadoAlerta;
+  etiquetaEstado: string;
   trampas: ResumenTrampa[];
   lienzo3D: HTMLCanvasElement | null;
 };
 
 /** Arma un mensaje corto en inglés con los resultados de la partida para pegar en cualquier red. */
 export function construirTextoCompartir(datos: DatosCompartir): string {
-  const jaques = datos.trampas.filter((t) => t.estado === "jaque").length;
-  const superadas = datos.trampas.filter((t) => t.estado !== "pendiente").length;
+  const jaque = datos.trampas.some((t) => t.estado === "jaque");
   const encabezado =
     datos.resultado === "ganado"
       ? `Look what I got! I outsmarted ${datos.nombreAnimal} at the Museum of Scams.`
-      : `Look what I got! ${datos.nombreAnimal} almost fooled me at the Museum of Scams.`;
-  const detalle =
-    datos.resultado === "ganado"
-      ? `Traps passed: ${superadas}/${datos.trampas.length} · Scammer checkmated: ${jaques}/${datos.trampas.length} · Final danger: ${datos.peligroFinal}/${datos.maxPeligro}.`
-      : `Traps passed: ${superadas}/${datos.trampas.length} · Danger reached ${datos.maxPeligro}/${datos.maxPeligro}.`;
+      : `Look what I got! ${datos.nombreAnimal} caught me at the Museum of Scams.`;
+  const detalle = jaque
+    ? `Outcome: Scammer checkmated · Final status: ${datos.etiquetaEstado}.`
+    : `Final status: ${datos.etiquetaEstado}.`;
   const lista = datos.trampas
     .map((t) => {
-      const icono = t.estado === "jaque" ? "★" : t.estado === "progreso" ? "✓" : "!";
+      const icono =
+        t.estado === "jaque"
+          ? "★"
+          : t.estado === "pass"
+            ? "✓"
+            : t.estado === "fail" || t.estado === "death"
+              ? "!"
+              : "·";
       return `${icono} ${t.senal}`;
     })
     .join(" | ");
-  return `${encabezado}\n${detalle}\n${lista}\nCan you spot all 3 traps?`;
+  return `${encabezado}\n${detalle}\n${lista}\nCan you spot the scam?`;
 }
 
 /**
@@ -49,8 +56,9 @@ async function generarCapturaPng(datos: DatosCompartir): Promise<Blob | null> {
   const ctx = lienzo.getContext("2d");
   if (!ctx) return null;
 
+  const esSeguro = datos.estadoFinal === "seguro";
   const esVictoria = datos.resultado === "ganado";
-  ctx.fillStyle = esVictoria ? "#F6EFE0" : "#140B07";
+  ctx.fillStyle = esSeguro ? "#EAEFD8" : "#120406";
   ctx.fillRect(0, 0, ancho, alto);
 
   if (datos.lienzo3D && datos.lienzo3D.width > 0 && datos.lienzo3D.height > 0) {
@@ -69,13 +77,13 @@ async function generarCapturaPng(datos: DatosCompartir): Promise<Blob | null> {
       ctx.fillRect(0, 0, 620, alto);
     }
   } else {
-    ctx.fillStyle = esVictoria ? datos.colorAnimal : "#2B1B0F";
+    ctx.fillStyle = esSeguro ? datos.colorAnimal : "#290A0E";
     ctx.fillRect(0, 0, 620, alto);
   }
 
   const xTexto = 665;
-  const tinta = esVictoria ? "#0F0C0A" : "#FBF3E6";
-  const tintaSuave = esVictoria ? "#4A3F35" : "#D6C9B8";
+  const tinta = esSeguro ? "#0F0C0A" : "#FBF3E6";
+  const tintaSuave = esSeguro ? "#4A3F35" : "#D6C9B8";
 
   ctx.fillStyle = tintaSuave;
   ctx.font = "700 22px sans-serif";
@@ -85,7 +93,7 @@ async function generarCapturaPng(datos: DatosCompartir): Promise<Blob | null> {
   ctx.font = "900 66px sans-serif";
   ctx.fillText(datos.nombreAnimal, xTexto, 156);
 
-  ctx.fillStyle = esVictoria ? "#0F0C0A" : "#E87A52";
+  ctx.fillStyle = esVictoria ? (esSeguro ? "#0F0C0A" : "#CEF280") : "#F26B5B";
   ctx.font = "800 30px sans-serif";
   ctx.fillText(
     esVictoria ? "You outsmarted the scammer" : "You got caught by the scam",
@@ -93,32 +101,37 @@ async function generarCapturaPng(datos: DatosCompartir): Promise<Blob | null> {
     210,
   );
 
-  const jaques = datos.trampas.filter((t) => t.estado === "jaque").length;
-  const superadas = datos.trampas.filter((t) => t.estado !== "pendiente").length;
   ctx.fillStyle = tintaSuave;
   ctx.font = "600 24px sans-serif";
-  ctx.fillText(
-    `Traps passed: ${superadas}/${datos.trampas.length} · Checkmates: ${jaques} · Danger: ${datos.peligroFinal}/${datos.maxPeligro}`,
-    xTexto,
-    256,
-  );
+  ctx.fillText(`Final status: ${datos.etiquetaEstado}`, xTexto, 256);
 
   datos.trampas.forEach((trampa, i) => {
     const y = 330 + i * 74;
     const etiqueta =
       trampa.estado === "jaque"
         ? "★ Checkmated"
-        : trampa.estado === "progreso"
-          ? "✓ Passed safely"
-          : "! Missed";
-    ctx.fillStyle = esVictoria ? "rgba(15, 12, 10, 0.08)" : "rgba(251, 243, 230, 0.1)";
+        : trampa.estado === "pass"
+          ? "✓ Passed"
+          : trampa.estado === "death"
+            ? "✕ Fatal"
+            : trampa.estado === "fail"
+              ? "! Missed"
+              : "—";
+    ctx.fillStyle = esSeguro ? "rgba(15, 12, 10, 0.08)" : "rgba(251, 243, 230, 0.1)";
     ctx.fillRect(xTexto, y - 34, 485, 56);
 
     ctx.fillStyle = tinta;
     ctx.font = "700 24px sans-serif";
     ctx.fillText(`${i + 1}. ${trampa.senal}`, xTexto + 16, y + 2);
 
-    ctx.fillStyle = trampa.estado === "pendiente" ? "#E87A52" : esVictoria ? "#2F5E1E" : "#CEF280";
+    ctx.fillStyle =
+      trampa.estado === "fail" || trampa.estado === "death"
+        ? "#F26B5B"
+        : trampa.estado === "pendiente"
+          ? tintaSuave
+          : esSeguro
+            ? "#2F5E1E"
+            : "#CEF280";
     ctx.font = "700 18px sans-serif";
     ctx.textAlign = "right";
     ctx.fillText(etiqueta, xTexto + 468, y + 1);
@@ -127,7 +140,7 @@ async function generarCapturaPng(datos: DatosCompartir): Promise<Blob | null> {
 
   ctx.fillStyle = tintaSuave;
   ctx.font = "600 21px sans-serif";
-  ctx.fillText("Can you spot the 3 traps before it’s too late?", xTexto, 610);
+  ctx.fillText("Can you spot the scam before it’s too late?", xTexto, 610);
 
   return new Promise((resolver) => {
     lienzo.toBlob((blob) => resolver(blob), "image/png");

@@ -12,7 +12,9 @@ import {
   obtenerConversacion,
   type ConversacionTrampa,
   type OpcionRespuesta,
+  type TipoOpcion,
 } from "@/datos/mensajes";
+import { TIEMPOS_INTRO } from "./camaraTrampa";
 import ChatTelefono, { type BurbujaChat } from "./ChatTelefono";
 import {
   copiarResultadoAlPortapapeles,
@@ -21,11 +23,14 @@ import {
   type ResumenTrampa,
 } from "./compartirResultado";
 import {
-  calcularClima,
-  categoriaClima,
+  ESTADOS_ALERTA,
   escenaInicial,
-  MAX_PELIGRO,
+  infoEstado,
+  NIVEL_ESTAFADO,
+  NIVEL_INICIAL,
+  NIVEL_SEGURO,
   type EstadoEscenaTrampa,
+  type FaseIntro,
 } from "./estadoTrampa";
 import type { CapasPantalla } from "./Telefono3D";
 import estilos from "./trampa.module.css";
@@ -39,9 +44,9 @@ type Props = {
 };
 
 type EstadoJuego = "jugando" | "ganado" | "estafado";
-type EstadoTrampa = "pendiente" | "progreso" | "jaque";
+type EstadoPaso = "pendiente" | TipoOpcion;
 type Retroalimentacion = {
-  tipo: "inicio" | "progreso" | "jaque" | "error" | "pista";
+  tipo: "inicio" | TipoOpcion | "pista";
   titulo: string;
   texto: string;
 };
@@ -50,8 +55,10 @@ const FEEDBACK_INICIAL: Retroalimentacion = {
   tipo: "inicio",
   titulo: "Read carefully before replying",
   texto:
-    "Each message has 4 replies. Careful replies lower danger; risky ones raise it. Reaching 3 danger means the scam worked.",
+    "Grandma just received a suspicious message. Choose her reply inside the phone to keep her safe.",
 };
+
+const TECLAS_IGNORADAS = new Set(["Escape", "Tab", "Shift", "Control", "Alt", "Meta"]);
 
 /** Construye la lista inicial de burbujas con el primer mensaje del estafador. */
 function mensajesIniciales(conversacion: ConversacionTrampa): BurbujaChat[] {
@@ -70,8 +77,8 @@ function mensajesIniciales(conversacion: ConversacionTrampa): BurbujaChat[] {
  * El juego "Encuentra la trampa".
  *
  * Lo abre `Detalle.tsx` al presionar "Show me the message" y también funciona solo en `/trampa`.
- * Conecta el historial de conversación con la escena 3D ({@link EscenaTrampa}) y con el panel
- * de compartir al terminar ({@link copiarResultadoAlPortapapeles}).
+ * Conecta el historial de conversación con la escena 3D de la abuelita ({@link EscenaTrampa})
+ * y el panel de estado de 5 niveles (Seguro, Cautela, Duda, Peligro, Estafado).
  *
  * ! No cambies los nombres de `animal` y `alTerminar`: así lo llama el carrusel.
  */
@@ -110,8 +117,8 @@ type PropsJuego = {
 };
 
 /**
- * Administra las 3 secciones de la conversación, el peligro acumulado (0 a 3),
- * el tamaño de letra del chat, el puente 3D y las acciones para compartir el resultado.
+ * Administra la secuencia inicial con pausas (estática -> abuelita feliz en Safe -> alerta y
+ * sorpresa en Caution -> pausa detrás del hombro -> zoom al celular), los 5 estados y las 4 opciones.
  */
 function JuegoConversacion({
   nombreAnimal,
@@ -122,11 +129,13 @@ function JuegoConversacion({
 }: PropsJuego) {
   const sinMovimiento = useSinMovimiento();
   const [contenedorPortal, setContenedorPortal] = useState<Element | null>(null);
+  const [faseIntro, setFaseIntro] = useState<FaseIntro>(sinMovimiento ? "jugando" : "estatica");
+  const [leyendaLista, setLeyendaLista] = useState(false);
   const [pasoIndice, setPasoIndice] = useState(0);
-  const [estadosTrampa, setEstadosTrampa] = useState<Record<string, EstadoTrampa>>({});
-  const [probadas, setProbadas] = useState<string[]>([]);
+  const [estadosTrampa, setEstadosTrampa] = useState<Record<string, EstadoPaso>>({});
   const [mensajes, setMensajes] = useState<BurbujaChat[]>(() => mensajesIniciales(conversacion));
-  const [peligro, setPeligro] = useState(0);
+  /** Empieza en Safe (0) y cambia a Caution (1) al llegar la primera alerta visual. */
+  const [nivelEstado, setNivelEstado] = useState(sinMovimiento ? NIVEL_INICIAL : NIVEL_SEGURO);
   const [estadoJuego, setEstadoJuego] = useState<EstadoJuego>("jugando");
   const [escribiendo, setEscribiendo] = useState(false);
   const [textoGrande, setTextoGrande] = useState(false);
@@ -140,12 +149,11 @@ function JuegoConversacion({
   const temporizador = useRef<ReturnType<typeof setTimeout> | null>(null);
   const contadorId = useRef(0);
 
-  const superadas = Object.values(estadosTrampa).filter((e) => e !== "pendiente").length;
-  const jaques = Object.values(estadosTrampa).filter((e) => e === "jaque").length;
-  const nivelClima = calcularClima(estadoJuego, peligro, superadas, jaques);
-  const climaEtiqueta = categoriaClima(nivelClima);
+  const alertaActual = infoEstado(nivelEstado);
   const totalTrampas = conversacion.pasos.length;
   const pasoActual = conversacion.pasos[Math.min(pasoIndice, totalTrampas - 1)];
+  const jugandoActivo = faseIntro === "jugando";
+  const esperandoAvance = (faseIntro === "alerta" && leyendaLista) || faseIntro === "hombro";
 
   useEffect(() => {
     return () => {
@@ -154,13 +162,115 @@ function JuegoConversacion({
   }, []);
 
   useEffect(() => {
-    escenaRef.current.climaMeta = nivelClima;
+    escenaRef.current.nivelMeta = nivelEstado;
     escenaRef.current.sinMovimiento = sinMovimiento;
     if (sinMovimiento) {
-      escenaRef.current.transicion = 0;
+      escenaRef.current.fase = "jugando";
+      escenaRef.current.estaticaAvance = 1;
+      escenaRef.current.camaraAvance = 2;
       escenaRef.current.pulsoError = 0;
+      escenaRef.current.alertaPulso = 0;
     }
-  }, [nivelClima, sinMovimiento]);
+  }, [nivelEstado, sinMovimiento]);
+
+  /**
+   * Al despejar la estática (`calma`), espera un instante con la abuelita tranquila en `Safe`
+   * y luego dispara la primera alerta visual: cara sorprendida + cambio a `Caution` + leyenda.
+   */
+  useEffect(() => {
+    if (faseIntro !== "calma") return;
+    const tAlerta = setTimeout(() => {
+      setNivelEstado(NIVEL_INICIAL);
+      setFaseIntro("alerta");
+      escenaRef.current.fase = "alerta";
+      escenaRef.current.nivelMeta = NIVEL_INICIAL;
+      escenaRef.current.reaccion = "sorpresa";
+      escenaRef.current.alertaPulso = 1;
+      escenaRef.current.pulsoError = 0.65;
+    }, TIEMPOS_INTRO.calma * 1000);
+    return () => clearTimeout(tAlerta);
+  }, [faseIntro]);
+
+  /** Tras el susto de la alerta, muestra la leyenda para presionar cualquier tecla o botón. */
+  useEffect(() => {
+    if (faseIntro !== "alerta") return;
+    const tLeyenda = setTimeout(() => {
+      setLeyendaLista(true);
+    }, TIEMPOS_INTRO.esperaLeyendaAlerta * 1000);
+    return () => clearTimeout(tLeyenda);
+  }, [faseIntro]);
+
+  /**
+   * Avanza o acelera la animación al presionar cualquier tecla o clic:
+   * - Durante estática o calma -> salta directo a la alerta con la abuelita sorprendida.
+   * - En alerta -> avanza hacia el hombro.
+   * - Viajando al hombro -> llega directo a la pausa en el hombro.
+   * - En el hombro -> inicia el zoom hacia el celular.
+   * - Haciendo zoom -> entra directo al juego.
+   */
+  const avanzarIntro = useCallback(() => {
+    if (faseIntro === "estatica" || faseIntro === "calma") {
+      setNivelEstado(NIVEL_INICIAL);
+      setFaseIntro("alerta");
+      setLeyendaLista(true);
+      escenaRef.current.fase = "alerta";
+      escenaRef.current.estaticaAvance = 1;
+      escenaRef.current.nivelMeta = NIVEL_INICIAL;
+      escenaRef.current.reaccion = "sorpresa";
+      escenaRef.current.alertaPulso = 1;
+      escenaRef.current.pulsoError = 0.55;
+      return;
+    }
+    if (faseIntro === "alerta") {
+      setLeyendaLista(false);
+      setFaseIntro("viajeHombro");
+      escenaRef.current.fase = "viajeHombro";
+      return;
+    }
+    if (faseIntro === "viajeHombro") {
+      setFaseIntro("hombro");
+      escenaRef.current.fase = "hombro";
+      escenaRef.current.camaraAvance = 1;
+      return;
+    }
+    if (faseIntro === "hombro") {
+      setFaseIntro("viajeZoom");
+      escenaRef.current.fase = "viajeZoom";
+      return;
+    }
+    if (faseIntro === "viajeZoom") {
+      setFaseIntro("jugando");
+      escenaRef.current.fase = "jugando";
+      escenaRef.current.camaraAvance = 2;
+    }
+  }, [faseIntro]);
+
+  /** Salta toda la introducción de una vez y lleva directo al teléfono listo para jugar. */
+  const saltarIntro = useCallback(() => {
+    setLeyendaLista(false);
+    setNivelEstado(NIVEL_INICIAL);
+    setFaseIntro("jugando");
+    escenaRef.current.fase = "jugando";
+    escenaRef.current.estaticaAvance = 1;
+    escenaRef.current.camaraAvance = 2;
+    escenaRef.current.nivelMeta = NIVEL_INICIAL;
+    escenaRef.current.nivelActual = NIVEL_INICIAL;
+    escenaRef.current.reaccion = "sorpresa";
+    escenaRef.current.pulsoError = 0;
+    escenaRef.current.alertaPulso = 0;
+  }, []);
+
+  /** Escucha cualquier tecla en toda la intro (antes o durante las pausas) para acelerar o avanzar. */
+  useEffect(() => {
+    if (jugandoActivo) return;
+    const alTeclear = (e: KeyboardEvent) => {
+      if (TECLAS_IGNORADAS.has(e.key)) return;
+      e.preventDefault();
+      avanzarIntro();
+    };
+    window.addEventListener("keydown", alTeclear);
+    return () => window.removeEventListener("keydown", alTeclear);
+  }, [jugandoActivo, avanzarIntro]);
 
   const alMontarAncla = useCallback(
     (nodo: HTMLDivElement | null) => {
@@ -171,10 +281,21 @@ function JuegoConversacion({
     [independiente],
   );
 
-  /** Procesa la respuesta elegida: aplica daño/peligro, progreso de sección o jaque al estafador. */
+  const alCambiarFase = useCallback((nuevaFase: FaseIntro) => {
+    setFaseIntro(nuevaFase);
+  }, []);
+
+  /**
+   * Procesa las 4 opciones según las reglas del juego:
+   * - `jaque`: atrapa al estafador y termina la trampa de inmediato en cualquier sección.
+   * - `pass`: restaura 1 punto (hacia Seguro) y avanza de sección; llegar a Seguro no termina la trampa.
+   * - `fail`: quita 1 punto (hacia Estafado) y cambia de sección; llegar a Estafado termina la trampa.
+   * - `death`: respuesta fatal, termina la trampa al instante con victoria del estafador.
+   */
   const alElegirOpcion = (opcion: OpcionRespuesta) => {
-    if (estadoJuego !== "jugando" || escribiendo) return;
+    if (!jugandoActivo || estadoJuego !== "jugando" || escribiendo) return;
     const turno = ++contadorId.current;
+    const esUltima = pasoIndice >= totalTrampas - 1;
 
     setMensajes((prev) => [
       ...prev,
@@ -186,30 +307,49 @@ function JuegoConversacion({
       },
     ]);
 
-    if (opcion.tipo === "error") {
-      const dano = opcion.dano ?? 1;
-      const nuevoPeligro = Math.min(MAX_PELIGRO, peligro + dano);
-      const fueEstafado = Boolean(opcion.estafado) || nuevoPeligro >= MAX_PELIGRO;
+    setEstadosTrampa((prev) => ({ ...prev, [pasoActual.id]: opcion.tipo }));
 
-      setProbadas((prev) => (prev.includes(opcion.id) ? prev : [...prev, opcion.id]));
-      setPeligro(nuevoPeligro);
-      escenaRef.current.reaccion = "error";
+    if (opcion.tipo === "jaque") {
+      setNivelEstado(NIVEL_SEGURO);
+      setEstadoJuego("ganado");
+      escenaRef.current.reaccion = "jaque";
+      setFeedback({
+        tipo: "jaque",
+        titulo: `Checkmate! ${pasoActual.senal}`,
+        texto: `${opcion.comentario} ${pasoActual.explicacion}`,
+      });
+
+      const demora = sinMovimiento ? 0 : 480;
+      setEscribiendo(demora > 0);
+      temporizador.current = setTimeout(() => {
+        setMensajes((prev) => [
+          ...prev,
+          {
+            id: `cierre-estafador-${turno}`,
+            autor: "estafador",
+            texto: opcion.respuestaEstafador,
+          },
+          {
+            id: `cierre-sistema-${turno}`,
+            autor: "sistema",
+            texto: conversacion.cierreVictoria,
+          },
+        ]);
+        setEscribiendo(false);
+      }, demora);
+      return;
+    }
+
+    if (opcion.tipo === "death") {
+      setNivelEstado(NIVEL_ESTAFADO);
+      setEstadoJuego("estafado");
+      escenaRef.current.reaccion = "estafado";
       if (!sinMovimiento) escenaRef.current.pulsoError = 1;
-
-      if (fueEstafado) {
-        setEstadoJuego("estafado");
-        setFeedback({
-          tipo: "error",
-          titulo: "You got scammed — here’s how it happened",
-          texto: opcion.comentario,
-        });
-      } else {
-        setFeedback({
-          tipo: "error",
-          titulo: dano > 1 ? `High risk (+${dano} danger)` : "That reply raised the danger",
-          texto: opcion.comentario,
-        });
-      }
+      setFeedback({
+        tipo: "death",
+        titulo: "Scammed — fatal mistake",
+        texto: opcion.comentario,
+      });
 
       const demora = sinMovimiento ? 0 : 420;
       setEscribiendo(demora > 0);
@@ -222,41 +362,128 @@ function JuegoConversacion({
             texto: opcion.respuestaEstafador,
             hora: pasoActual.hora,
           },
-          ...(fueEstafado
-            ? [
-                {
-                  id: `estafado-${turno}`,
-                  autor: "sistema" as const,
-                  texto: conversacion.cierreEstafado,
-                },
-              ]
-            : []),
+          {
+            id: `estafado-${turno}`,
+            autor: "sistema",
+            texto: conversacion.cierreEstafado,
+          },
         ]);
         setEscribiendo(false);
       }, demora);
       return;
     }
 
-    const esJaque = opcion.tipo === "jaque";
-    const resultadoPaso: EstadoTrampa = esJaque ? "jaque" : "progreso";
-    const alivio = esJaque ? 2 : 1;
-    const esUltima = pasoIndice >= totalTrampas - 1;
+    if (opcion.tipo === "fail") {
+      const nuevoNivel = Math.min(NIVEL_ESTAFADO, nivelEstado + 1);
+      const fueEstafado = nuevoNivel >= NIVEL_ESTAFADO;
 
-    setEstadosTrampa((prev) => ({ ...prev, [pasoActual.id]: resultadoPaso }));
-    setProbadas([]);
-    setPeligro((actual) => Math.max(0, actual - alivio));
-    escenaRef.current.reaccion = "acierto";
+      setNivelEstado(nuevoNivel);
+      escenaRef.current.reaccion = fueEstafado ? "estafado" : "error";
+      if (!sinMovimiento) escenaRef.current.pulsoError = 1;
 
-    if (esUltima) setEstadoJuego("ganado");
-    setFeedback({
-      tipo: opcion.tipo,
-      titulo: esJaque
-        ? `Check! Trap ${pasoIndice + 1}: ${pasoActual.senal}`
-        : `Section ${pasoIndice + 1} passed · Danger −1`,
-      texto: esJaque ? pasoActual.explicacion : opcion.comentario,
-    });
+      if (fueEstafado) {
+        setEstadoJuego("estafado");
+        setFeedback({
+          tipo: "fail",
+          titulo: "The trap closed in",
+          texto: opcion.comentario,
+        });
+      } else if (esUltima) {
+        setEstadoJuego("ganado");
+        setFeedback({
+          tipo: "fail",
+          titulo: "Close call",
+          texto: opcion.comentario,
+        });
+      } else {
+        setFeedback({
+          tipo: "fail",
+          titulo: "Careful — they’re pulling you in",
+          texto: opcion.comentario,
+        });
+      }
 
-    const demora = sinMovimiento ? 0 : 520;
+      const demora = sinMovimiento ? 0 : 480;
+      setEscribiendo(demora > 0);
+      temporizador.current = setTimeout(() => {
+        if (fueEstafado) {
+          setMensajes((prev) => [
+            ...prev,
+            {
+              id: `reaccion-${pasoActual.id}-${turno}`,
+              autor: "estafador",
+              texto: opcion.respuestaEstafador,
+              hora: pasoActual.hora,
+            },
+            {
+              id: `estafado-${turno}`,
+              autor: "sistema",
+              texto: conversacion.cierreEstafado,
+            },
+          ]);
+        } else if (esUltima) {
+          setMensajes((prev) => [
+            ...prev,
+            {
+              id: `cierre-estafador-${turno}`,
+              autor: "estafador",
+              texto: opcion.respuestaEstafador,
+            },
+            {
+              id: `cierre-sistema-${turno}`,
+              autor: "sistema",
+              texto: conversacion.cierreVictoria,
+            },
+          ]);
+        } else {
+          const siguiente = conversacion.pasos[pasoIndice + 1];
+          setPasoIndice((i) => i + 1);
+          setMensajes((prev) => [
+            ...prev,
+            {
+              id: `puente-${pasoActual.id}-${turno}`,
+              autor: "estafador",
+              texto: opcion.respuestaEstafador,
+            },
+            {
+              id: `estafador-${siguiente.id}`,
+              autor: "estafador",
+              texto: siguiente.mensajeEstafador,
+              hora: siguiente.hora,
+            },
+          ]);
+        }
+        setEscribiendo(false);
+      }, demora);
+      return;
+    }
+
+    // opcion.tipo === "pass": restaura 1 punto de vida y pasa a la siguiente sección.
+    // Llegar a Seguro (0) con `pass` NO termina la trampa; continúa mientras haya secciones.
+    const nuevoNivel = Math.max(NIVEL_SEGURO, nivelEstado - 1);
+
+    setNivelEstado(nuevoNivel);
+    escenaRef.current.reaccion = "alivio";
+
+    if (esUltima) {
+      setEstadoJuego("ganado");
+      setFeedback({
+        tipo: "pass",
+        titulo: "You kept grandma safe",
+        texto: opcion.comentario,
+      });
+    } else {
+      setFeedback({
+        tipo: "pass",
+        titulo:
+          nuevoNivel === NIVEL_SEGURO
+            ? "Good instinct — stay sharp for what comes next"
+            : "Good instinct",
+        texto: opcion.comentario,
+      });
+    }
+
+    const demora = sinMovimiento ? 0 : 500;
     setEscribiendo(demora > 0);
     temporizador.current = setTimeout(() => {
       if (esUltima) {
@@ -295,28 +522,33 @@ function JuegoConversacion({
     }, demora);
   };
 
-  /** Muestra una pista suave para la sección actual sin sumar peligro. */
+  /** Muestra una pista suave para la sección actual sin cambiar el estado. */
   const pedirPista = () => {
     if (estadoJuego !== "jugando") return;
     setFeedback({ tipo: "pista", titulo: "Hint", texto: pasoActual.pista });
   };
 
-  /** Reinicia la conversación, el peligro y vuelve a disparar la transición de vidrio. */
+  /** Reinicia la conversación en estado Cautela, ya enfocados en el celular. */
   const jugarDeNuevo = () => {
     if (temporizador.current) clearTimeout(temporizador.current);
     setPasoIndice(0);
     setEstadosTrampa({});
-    setProbadas([]);
     setMensajes(mensajesIniciales(conversacion));
-    setPeligro(0);
+    setNivelEstado(NIVEL_INICIAL);
     setEstadoJuego("jugando");
     setEscribiendo(false);
     setMostrarCompartir(false);
     setAvisoCompartir("");
     setFeedback(FEEDBACK_INICIAL);
-    escenaRef.current.reaccion = "neutro";
+    setLeyendaLista(false);
+    setFaseIntro("jugando");
+    escenaRef.current.fase = "jugando";
+    escenaRef.current.nivelMeta = NIVEL_INICIAL;
+    escenaRef.current.reaccion = "sorpresa";
     escenaRef.current.pulsoError = 0;
-    if (!sinMovimiento) escenaRef.current.transicion = 1;
+    escenaRef.current.alertaPulso = 0;
+    escenaRef.current.estaticaAvance = 1;
+    escenaRef.current.camaraAvance = 2;
   };
 
   /** Reúne el estado final y la referencia al lienzo 3D para generar la captura compartible. */
@@ -329,31 +561,48 @@ function JuegoConversacion({
       nombreAnimal,
       colorAnimal,
       resultado: estadoJuego === "ganado" ? "ganado" : "estafado",
-      peligroFinal: peligro,
-      maxPeligro: MAX_PELIGRO,
+      estadoFinal: alertaActual.id,
+      etiquetaEstado: alertaActual.etiqueta,
       trampas,
       lienzo3D: capa3DRef.current?.querySelector("canvas") ?? null,
     };
   };
 
-  /** Copia al portapapeles la captura PNG del estado final junto con el mensaje "Look what I got!". */
   const copiarCaptura = async () => {
     const mensaje = await copiarResultadoAlPortapapeles(obtenerDatosCompartir());
     setAvisoCompartir(mensaje);
   };
 
-  /** Copia al portapapeles solo el resumen de texto con "Look what I got!". */
   const copiarMensaje = async () => {
     const mensaje = await copiarSoloTexto(obtenerDatosCompartir());
     setAvisoCompartir(mensaje);
   };
 
   const terminado = estadoJuego !== "jugando";
+  const tono = alertaActual.tono;
+  const mostrarRespaldoVolver = tono === "oscuro" && faseIntro !== "estatica";
 
   const capa3D = (
-    <div ref={capa3DRef} className={estilos.escenaFondo} data-clima={climaEtiqueta}>
+    <div
+      ref={capa3DRef}
+      className={estilos.escenaFondo}
+      data-tono={tono}
+      data-alerta={alertaActual.id}
+      data-respaldo-volver={mostrarRespaldoVolver}
+      onClick={(e) => {
+        if (jugandoActivo) return;
+        const objetivo = e.target as HTMLElement | null;
+        if (objetivo?.closest("a, button")) return;
+        avanzarIntro();
+      }}
+    >
       {!independiente && <div className={estilos.respaldoVolver} aria-hidden="true" />}
-      <EscenaTrampa escena={escenaRef} capasPantalla={capasPantalla} />
+      <EscenaTrampa
+        escena={escenaRef}
+        capasPantalla={capasPantalla}
+        independiente={independiente}
+        alCambiarFase={alCambiarFase}
+      />
       <div
         ref={(nodo) => {
           capasPantalla.current.externo = nodo;
@@ -377,10 +626,9 @@ function JuegoConversacion({
               subtitulo={conversacion.subtitulo}
               mensajes={mensajes}
               opciones={pasoActual.opciones}
-              probadas={probadas}
               estadoJuego={estadoJuego}
               escribiendo={escribiendo}
-              clima={climaEtiqueta}
+              estadoAlerta={alertaActual.id}
               textoGrande={textoGrande}
               sinMovimiento={sinMovimiento}
               alCambiarTextoGrande={() => setTextoGrande((g) => !g)}
@@ -389,52 +637,124 @@ function JuegoConversacion({
           </div>
         </div>
       </div>
+
+      {/* Aviso visual no literal (estilo notificación real) cuando entra el primer mensaje */}
+      {faseIntro === "alerta" && (
+        <div className={estilos.avisoAlerta} role="status" aria-live="assertive">
+          <span className={estilos.iconoAlerta} aria-hidden="true">
+            !
+          </span>
+          <div className={estilos.textoAlerta}>
+            <p className={estilos.tituloAlerta}>New message</p>
+            <p className={estilos.subtituloAlerta}>{conversacion.subtitulo}</p>
+          </div>
+        </div>
+      )}
+
+      {/* Leyendas interactivas en las pausas (frente a la abuelita y detrás del hombro) */}
+      {esperandoAvance && (
+        <button
+          type="button"
+          data-avanzar="true"
+          className={estilos.leyendaAvanzar}
+          onClick={(e) => {
+            e.stopPropagation();
+            avanzarIntro();
+          }}
+        >
+          {faseIntro === "alerta"
+            ? "Press any button to start"
+            : "Press any key to look at the phone"}
+        </button>
+      )}
+
+      {/* Botón emergente discreto en la esquina inferior derecha para saltar la introducción */}
+      {!jugandoActivo && (
+        <button
+          type="button"
+          data-avanzar="skip"
+          className={estilos.botonSaltar}
+          onClick={(e) => {
+            e.stopPropagation();
+            saltarIntro();
+          }}
+        >
+          Skip ››
+        </button>
+      )}
     </div>
   );
 
   const panelDerecho = (
-    <div ref={alMontarAncla} className={estilos.panel} data-clima={climaEtiqueta}>
+    <div
+      ref={alMontarAncla}
+      className={estilos.panel}
+      data-tono={tono}
+      data-alerta={alertaActual.id}
+      data-visible={jugandoActivo}
+    >
       <h2 id="animal-elegido" className={estilos.titulo}>
         {nombreAnimal}
       </h2>
       <p className={estilos.instruccion}>
         {estadoJuego === "ganado"
-          ? "You outsmarted the scammer."
+          ? "The scammer was stopped."
           : estadoJuego === "estafado"
-            ? "The Wasp caught you this time."
-            : "Reply inside the phone to spot the 3 traps."}
+            ? `${nombreAnimal} won this time.`
+            : "Choose grandma’s reply inside the phone."}
       </p>
 
       <div
-        className={estilos.barraPeligro}
-        aria-label={`Danger level ${peligro} of ${MAX_PELIGRO}`}
+        key={nivelEstado}
+        className={estilos.barraEstados}
+        role="group"
+        aria-label={`Current mood: ${alertaActual.etiqueta}`}
       >
-        <span>
-          Danger: {peligro} / {MAX_PELIGRO}
-        </span>
-        <span className={estilos.puntosPeligro} aria-hidden="true">
-          {[0, 1, 2].map((i) => (
-            <span key={i} className={estilos.puntoPeligro} data-activo={i < peligro} />
-          ))}
-        </span>
+        {ESTADOS_ALERTA.map((estado) => (
+          <span
+            key={estado.id}
+            className={estilos.pasoEstado}
+            data-estado={estado.id}
+            data-activo={estado.nivel === nivelEstado}
+            aria-current={estado.nivel === nivelEstado ? "step" : undefined}
+          >
+            {estado.etiqueta}
+          </span>
+        ))}
       </div>
 
-      <ol className={estilos.listaTrampas} aria-label="Traps progress">
+      <ol className={estilos.listaTrampas} aria-label="Conversation sections">
         {conversacion.pasos.map((paso, i) => {
           const estado = estadosTrampa[paso.id] ?? "pendiente";
+          const icono =
+            estado === "jaque"
+              ? "★"
+              : estado === "pass"
+                ? "✓"
+                : estado === "death"
+                  ? "✕"
+                  : estado === "fail"
+                    ? "!"
+                    : i + 1;
+          const etiqueta =
+            estado === "jaque"
+              ? "Checkmate"
+              : estado === "pass"
+                ? "Passed"
+                : estado === "death"
+                  ? "Fatal"
+                  : estado === "fail"
+                    ? "Missed"
+                    : "";
           return (
             <li key={paso.id} className={estilos.itemTrampa} data-estado={estado}>
               <span className={estilos.iconoTrampa} aria-hidden="true">
-                {estado === "jaque" ? "★" : estado === "progreso" ? "✓" : i + 1}
+                {icono}
               </span>
               <span className={estilos.nombreTrampa}>
-                {estado === "pendiente" ? `Trap ${i + 1} — not spotted yet` : paso.senal}
+                {estado === "pendiente" ? `Section ${i + 1}` : paso.senal}
               </span>
-              {estado !== "pendiente" && (
-                <span className={estilos.etiquetaEstado}>
-                  {estado === "jaque" ? "Check" : "Passed"}
-                </span>
-              )}
+              {etiqueta && <span className={estilos.etiquetaEstado}>{etiqueta}</span>}
             </li>
           );
         })}
@@ -502,7 +822,8 @@ function JuegoConversacion({
     return (
       <section
         className={estilos.pantallaSola}
-        data-clima={climaEtiqueta}
+        data-tono={tono}
+        data-alerta={alertaActual.id}
         aria-labelledby="animal-elegido"
       >
         {capa3D}

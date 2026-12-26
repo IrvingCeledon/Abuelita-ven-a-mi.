@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import type { OpcionRespuesta } from "@/datos/mensajes";
+import type { OpcionRespuesta, TipoOpcion } from "@/datos/mensajes";
+import type { EstadoAlerta } from "./estadoTrampa";
 import estilos from "./trampa.module.css";
 
 /** Una burbuja visible dentro del historial de la app de mensajería del teléfono. */
@@ -10,7 +11,7 @@ export type BurbujaChat = {
   autor: "estafador" | "usuario" | "sistema";
   texto: string;
   hora?: string;
-  resultado?: "progreso" | "jaque" | "error";
+  resultado?: TipoOpcion;
 };
 
 type Props = {
@@ -18,10 +19,9 @@ type Props = {
   subtitulo: string;
   mensajes: BurbujaChat[];
   opciones: OpcionRespuesta[];
-  probadas: string[];
   estadoJuego: "jugando" | "ganado" | "estafado";
   escribiendo: boolean;
-  clima: "agresivo" | "neutro" | "tranquilo";
+  estadoAlerta: EstadoAlerta;
   textoGrande: boolean;
   sinMovimiento: boolean;
   alCambiarTextoGrande: () => void;
@@ -29,7 +29,7 @@ type Props = {
 };
 
 /**
- * Emulación de una app de mensajería renderizada sobre la pantalla del teléfono 3D.
+ * Emulación de una app de mensajería renderizada sobre la pantalla de `mobil.glb`.
  * Incluye botón `A+` para llevar el tamaño de texto del chat hasta 20 px, historial con
  * desplazamiento automático y las cuatro opciones de respuesta por sección.
  */
@@ -38,10 +38,9 @@ export default function ChatTelefono({
   subtitulo,
   mensajes,
   opciones,
-  probadas,
   estadoJuego,
   escribiendo,
-  clima,
+  estadoAlerta,
   textoGrande,
   sinMovimiento,
   alCambiarTextoGrande,
@@ -71,7 +70,7 @@ export default function ChatTelefono({
   return (
     <div
       className={estilos.telefonoPantalla}
-      data-clima={clima}
+      data-alerta={estadoAlerta}
       data-grande={textoGrande}
       aria-label="Simulated messaging app conversation"
     >
@@ -120,13 +119,16 @@ export default function ChatTelefono({
               <p className={estilos.burbujaTexto}>{mensaje.texto}</p>
               <div className={estilos.burbujaPie}>
                 {mensaje.resultado === "jaque" && (
-                  <span className={estilos.etiquetaAcierto}>★ Check!</span>
+                  <span className={estilos.etiquetaAcierto}>★ Checkmate!</span>
                 )}
-                {mensaje.resultado === "progreso" && (
-                  <span className={estilos.etiquetaProgreso}>✓ Careful reply</span>
+                {mensaje.resultado === "pass" && (
+                  <span className={estilos.etiquetaProgreso}>✓ Good reply</span>
                 )}
-                {mensaje.resultado === "error" && (
+                {mensaje.resultado === "fail" && (
                   <span className={estilos.etiquetaError}>! Risky reply</span>
+                )}
+                {mensaje.resultado === "death" && (
+                  <span className={estilos.etiquetaError}>✕ Fatal mistake</span>
                 )}
                 {mensaje.hora && <span className={estilos.hora}>{mensaje.hora}</span>}
               </div>
@@ -145,29 +147,24 @@ export default function ChatTelefono({
         {terminado ? (
           <p className={estilos.chatTerminado} data-resultado={estadoJuego}>
             {estadoJuego === "ganado"
-              ? "Conversation ended · You stayed safe"
-              : "Conversation ended · The scammer got what they wanted"}
+              ? "Conversation ended · Scammer stopped"
+              : "Conversation ended · The scammer won"}
           </p>
         ) : (
           <>
             <p className={estilos.tituloOpciones}>Choose how to reply:</p>
             <div className={estilos.listaOpciones}>
-              {opciones.map((opcion) => {
-                const yaProbada = probadas.includes(opcion.id);
-                return (
-                  <button
-                    key={opcion.id}
-                    type="button"
-                    className={estilos.opcionBoton}
-                    disabled={yaProbada || escribiendo}
-                    data-probada={yaProbada}
-                    onClick={() => alElegir(opcion)}
-                  >
-                    <span>{opcion.texto}</span>
-                    {yaProbada && <span className={estilos.marcaProbada}>Risky</span>}
-                  </button>
-                );
-              })}
+              {opciones.map((opcion) => (
+                <button
+                  key={opcion.id}
+                  type="button"
+                  className={estilos.opcionBoton}
+                  disabled={escribiendo}
+                  onClick={() => alElegir(opcion)}
+                >
+                  <span>{opcion.texto}</span>
+                </button>
+              ))}
             </div>
           </>
         )}

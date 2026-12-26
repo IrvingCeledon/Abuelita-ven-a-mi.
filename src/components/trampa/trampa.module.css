@@ -28,10 +28,10 @@
   top: 0;
   left: 0;
   opacity: 0;
-  pointer-events: auto;
+  pointer-events: none;
 }
 
-/* Protege la legibilidad del botón "Back" de `Detalle.tsx` cuando el fondo se oscurece. */
+/* Protege la legibilidad del botón "Back" de `Detalle.tsx` cuando el fondo es oscuro. */
 .respaldoVolver {
   position: absolute;
   top: 1.15rem;
@@ -46,8 +46,127 @@
   transition: opacity 0.45s var(--salida);
 }
 
-.escenaFondo[data-clima="agresivo"] .respaldoVolver {
+.escenaFondo[data-respaldo-volver="true"] .respaldoVolver {
   opacity: 0.94;
+}
+
+/* Aviso visual inicial al llegar el mensaje sospechoso (Safe -> Caution) */
+.avisoAlerta {
+  position: absolute;
+  top: 2rem;
+  left: 50%;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: 0.95rem;
+  padding: 0.9rem 1.45rem;
+  border: 2px solid #f29b38;
+  border-radius: 99rem;
+  background: color-mix(in srgb, var(--negro) 88%, transparent);
+  color: var(--crema);
+  translate: -50% 0;
+  animation: brotarAlerta 0.45s var(--salida) both;
+}
+
+.iconoAlerta {
+  display: grid;
+  place-items: center;
+  width: 2.35rem;
+  height: 2.35rem;
+  border-radius: 99rem;
+  background: #f29b38;
+  color: var(--negro);
+  font-size: 1.45rem;
+  font-weight: 900;
+  flex-shrink: 0;
+  animation: latidoAlerta 1.1s ease-in-out infinite;
+}
+
+.textoAlerta {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+}
+
+.tituloAlerta {
+  font-size: var(--letra-chica);
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.subtituloAlerta {
+  font-size: 0.98rem;
+  font-weight: 700;
+  color: #f29b38;
+  line-height: 1.2;
+}
+
+/* Leyenda de pausa: "Press any button to start" / "Press any key to look at the phone" */
+.leyendaAvanzar {
+  position: absolute;
+  bottom: 2.5rem;
+  left: 50%;
+  z-index: 4;
+  padding: 0.95rem 2rem;
+  border: 2px solid var(--lima);
+  border-radius: 99rem;
+  background: color-mix(in srgb, var(--negro) 88%, transparent);
+  color: var(--crema);
+  font-size: var(--letra);
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  translate: -50% 0;
+  cursor: pointer;
+  animation: brotarLeyenda 0.45s var(--salida) both;
+  transition:
+    background-color 0.2s var(--salida),
+    color 0.2s var(--salida);
+}
+
+.leyendaAvanzar:focus-visible {
+  outline: 3px solid var(--lima);
+  outline-offset: 4px;
+}
+
+@media (hover: hover) {
+  .leyendaAvanzar:hover {
+    background: var(--lima);
+    color: var(--negro);
+  }
+}
+
+/* Pop-up discreto en la esquina inferior derecha para saltar toda la intro */
+.botonSaltar {
+  position: absolute;
+  right: 2rem;
+  bottom: 2rem;
+  z-index: 5;
+  padding: 0.6rem 1.25rem;
+  border: 1.5px solid color-mix(in srgb, var(--crema) 50%, transparent);
+  border-radius: 99rem;
+  background: color-mix(in srgb, var(--negro) 76%, transparent);
+  color: var(--crema);
+  font-size: 1rem;
+  font-weight: 700;
+  cursor: pointer;
+  animation: brotarLeyenda 0.35s var(--salida) both;
+  transition:
+    background-color 0.2s var(--salida),
+    border-color 0.2s var(--salida),
+    color 0.2s var(--salida);
+}
+
+.botonSaltar:focus-visible {
+  outline: 3px solid var(--lima);
+  outline-offset: 3px;
+}
+
+@media (hover: hover) {
+  .botonSaltar:hover {
+    border-color: var(--lima);
+    background: var(--lima);
+    color: var(--negro);
+  }
 }
 
 /* ---------- Modo independiente en /trampa ---------- */
@@ -79,7 +198,7 @@
     color 0.4s var(--salida);
 }
 
-.pantallaSola[data-clima="agresivo"] .volverSolo {
+.pantallaSola[data-tono="oscuro"] .volverSolo {
   background: color-mix(in srgb, var(--crema) 94%, transparent);
 }
 
@@ -92,22 +211,34 @@
   translate: 0 -50%;
 }
 
-/* ---------- Panel derecho: peligro, trampas, explicaciones y compartir ---------- */
+/* ---------- Panel derecho: 5 estados, secciones, explicaciones y compartir ---------- */
 
 .panel {
   --tinta: var(--negro);
   --tinta-suave: color-mix(in srgb, var(--negro) 72%, transparent);
   --linea: color-mix(in srgb, var(--negro) 24%, transparent);
-  --caja: color-mix(in srgb, var(--crema) 36%, transparent);
+  --caja: color-mix(in srgb, var(--crema) 45%, transparent);
   --foco: var(--negro);
 
   color: var(--tinta);
   font-size: var(--letra-chica);
   line-height: 1.4;
-  transition: color 0.45s var(--salida);
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(10px);
+  transition:
+    opacity 0.55s var(--salida),
+    transform 0.55s var(--salida),
+    color 0.45s var(--salida);
 }
 
-.panel[data-clima="agresivo"] {
+.panel[data-visible="true"] {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateY(0);
+}
+
+.panel[data-tono="oscuro"] {
   --tinta: var(--crema);
   --tinta-suave: color-mix(in srgb, var(--crema) 78%, transparent);
   --linea: color-mix(in srgb, var(--crema) 24%, transparent);
@@ -131,34 +262,54 @@
   color: var(--tinta);
 }
 
-.barraPeligro {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  margin-bottom: 0.9rem;
-  padding: 0.55rem 0.9rem;
-  border-bottom: 2px solid var(--linea);
-  font-size: var(--letra-chica);
+/* Barra con los 5 estados: Safe · Caution · Doubt · Danger · Scammed */
+.barraEstados {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.35rem;
+  margin-bottom: 0.95rem;
+}
+
+.pasoEstado {
+  padding: 0.42rem 0.25rem;
+  border-bottom: 3px solid var(--linea);
+  color: var(--tinta-suave);
+  font-size: 0.9rem;
   font-weight: 700;
+  text-align: center;
+  opacity: 0.62;
+  transition:
+    opacity 0.3s var(--salida),
+    border-color 0.3s var(--salida),
+    background-color 0.3s var(--salida),
+    color 0.3s var(--salida);
 }
 
-.puntosPeligro {
-  display: flex;
-  gap: 0.45rem;
+.pasoEstado[data-activo="true"] {
+  opacity: 1;
+  color: var(--tinta);
+  border-bottom-color: var(--tinta);
+  background: var(--caja);
+  animation: pulsoEstado 0.55s var(--salida) both;
 }
 
-.puntoPeligro {
-  width: 0.95rem;
-  height: 0.95rem;
-  border: 2px solid var(--tinta);
-  border-radius: 99rem;
-  transition: background-color 0.3s var(--salida);
+.pasoEstado[data-activo="true"][data-estado="seguro"] {
+  border-bottom-color: #2f5e1e;
+  color: var(--negro);
+  background: color-mix(in srgb, var(--lima) 55%, transparent);
 }
 
-.puntoPeligro[data-activo="true"] {
-  background: #d95b43;
-  border-color: #d95b43;
+.pasoEstado[data-activo="true"][data-estado="cautela"] {
+  border-bottom-color: #d9aa55;
+}
+
+.pasoEstado[data-activo="true"][data-estado="duda"] {
+  border-bottom-color: #e6864c;
+}
+
+.pasoEstado[data-activo="true"][data-estado="peligro"],
+.pasoEstado[data-activo="true"][data-estado="estafado"] {
+  border-bottom-color: #f24464;
 }
 
 .listaTrampas {
@@ -179,16 +330,21 @@
   color: var(--tinta-suave);
 }
 
-.itemTrampa[data-estado="progreso"],
+.itemTrampa[data-estado="pass"],
 .itemTrampa[data-estado="jaque"] {
   color: var(--tinta);
   font-weight: 700;
 }
 
 .itemTrampa[data-estado="jaque"] .nombreTrampa,
-.itemTrampa[data-estado="progreso"] .nombreTrampa {
+.itemTrampa[data-estado="pass"] .nombreTrampa {
   text-decoration: underline;
   text-underline-offset: 4px;
+}
+
+.itemTrampa[data-estado="fail"],
+.itemTrampa[data-estado="death"] {
+  color: var(--tinta);
 }
 
 .iconoTrampa {
@@ -209,10 +365,16 @@
   color: var(--lima);
 }
 
-.panel[data-clima="agresivo"] .itemTrampa[data-estado="jaque"] .iconoTrampa {
+.panel[data-tono="oscuro"] .itemTrampa[data-estado="jaque"] .iconoTrampa {
   background: var(--lima);
   border-color: var(--lima);
   color: var(--negro);
+}
+
+.itemTrampa[data-estado="fail"] .iconoTrampa,
+.itemTrampa[data-estado="death"] .iconoTrampa {
+  border-color: #f26b5b;
+  color: #f26b5b;
 }
 
 .etiquetaEstado {
@@ -233,8 +395,13 @@
     border-color 0.45s var(--salida);
 }
 
-.panel[data-clima="agresivo"] .feedback[data-tipo="error"] {
-  border-left-color: #e87a52;
+.panel[data-tono="oscuro"] .feedback[data-tipo="fail"],
+.panel[data-tono="oscuro"] .feedback[data-tipo="death"] {
+  border-left-color: #f26b5b;
+}
+
+.panel[data-tono="oscuro"] .feedback[data-tipo="jaque"] {
+  border-left-color: var(--lima);
 }
 
 .feedbackTitulo {
@@ -262,7 +429,7 @@
   gap: 0.75rem;
 }
 
-.panel[data-clima="agresivo"] .controles > button:first-child {
+.panel[data-tono="oscuro"] .controles > button:first-child {
   background: var(--lima);
   color: var(--negro);
 }
@@ -286,7 +453,7 @@
     color: var(--crema);
   }
 
-  .panel[data-clima="agresivo"] .botonSecundario:hover {
+  .panel[data-tono="oscuro"] .botonSecundario:hover {
     color: var(--negro);
   }
 }
@@ -329,7 +496,7 @@
   font-weight: 700;
 }
 
-.panel[data-clima="agresivo"] .botonCopiar {
+.panel[data-tono="oscuro"] .botonCopiar {
   background: var(--lima);
   color: var(--negro);
 }
@@ -340,7 +507,7 @@
   font-weight: 700;
 }
 
-/* ---------- Pantalla del teléfono 3D (420 × 760 px = 1.05 × 1.90 u3D) ---------- */
+/* ---------- Pantalla del teléfono 3D (420 × 780 px proyectados en `mobil.glb`) ---------- */
 
 .telefonoPantalla {
   --tam-chat: 16px;
@@ -350,14 +517,13 @@
   display: flex;
   flex-direction: column;
   width: 420px;
-  height: 760px;
+  height: 780px;
   overflow: hidden;
-  border-radius: 26px;
+  border-radius: 18px;
   background: #171310;
   color: var(--crema);
   font-family: var(--fuente-texto), sans-serif;
-  box-shadow: inset 0 0 0 1px rgba(251, 243, 230, 0.12);
-  animation: entrarPantalla 0.65s 0.25s var(--salida) both;
+  box-shadow: inset 0 0 0 1px rgba(251, 243, 230, 0.14);
 }
 
 .telefonoPantalla[data-grande="true"] {
@@ -365,15 +531,16 @@
   --tam-opcion: 20px;
 }
 
-.telefonoPantalla[data-clima="agresivo"]::after {
+.telefonoPantalla[data-alerta="peligro"]::after,
+.telefonoPantalla[data-alerta="estafado"]::after {
   content: "";
   position: absolute;
   inset: 0;
   pointer-events: none;
   background: repeating-linear-gradient(
     to bottom,
-    rgba(255, 255, 255, 0.03) 0px,
-    rgba(255, 255, 255, 0.03) 1px,
+    rgba(255, 255, 255, 0.035) 0px,
+    rgba(255, 255, 255, 0.035) 1px,
     transparent 2px,
     transparent 4px
   );
@@ -498,14 +665,15 @@
   color: var(--negro);
 }
 
-.burbuja[data-autor="usuario"][data-resultado="progreso"] {
+.burbuja[data-autor="usuario"][data-resultado="pass"] {
   background: #e6d19e;
   color: var(--negro);
 }
 
-.burbuja[data-autor="usuario"][data-resultado="error"] {
+.burbuja[data-autor="usuario"][data-resultado="fail"],
+.burbuja[data-autor="usuario"][data-resultado="death"] {
   background: #4e2418;
-  border: 1.5px dashed #e87a52;
+  border: 1.5px dashed #f26b5b;
   color: var(--crema);
 }
 
@@ -614,23 +782,7 @@
 
 .opcionBoton:disabled {
   cursor: default;
-}
-
-.opcionBoton[data-probada="true"] {
-  border-style: dashed;
-  border-color: rgba(232, 122, 82, 0.55);
-  background: rgba(78, 36, 24, 0.35);
-  color: rgba(251, 243, 230, 0.55);
-}
-
-.marcaProbada {
-  padding: 2px 7px;
-  border-radius: 99rem;
-  background: rgba(232, 122, 82, 0.25);
-  color: #ffd5c2;
-  font-size: 11px;
-  font-weight: 800;
-  flex-shrink: 0;
+  opacity: 0.65;
 }
 
 .chatTerminado {
@@ -645,14 +797,43 @@
 }
 
 .chatTerminado[data-resultado="estafado"] {
-  background: rgba(232, 122, 82, 0.2);
+  background: rgba(242, 107, 91, 0.2);
   color: #ffd5c2;
 }
 
-@keyframes entrarPantalla {
+@keyframes brotarAlerta {
   from {
     opacity: 0;
-    transform: scale(0.96);
+    transform: translateY(-10px) scale(0.95);
+  }
+}
+
+@keyframes latidoAlerta {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.12);
+  }
+}
+
+@keyframes brotarLeyenda {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+@keyframes pulsoEstado {
+  0% {
+    transform: scale(0.94);
+  }
+  50% {
+    transform: scale(1.06);
+  }
+  100% {
+    transform: scale(1);
   }
 }
 
@@ -664,8 +845,12 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .telefonoPantalla,
-  .burbuja {
+  .burbuja,
+  .avisoAlerta,
+  .iconoAlerta,
+  .leyendaAvanzar,
+  .botonSaltar,
+  .pasoEstado[data-activo="true"] {
     animation: none;
   }
 
@@ -675,7 +860,7 @@
   .opcionBoton,
   .respaldoVolver,
   .volverSolo,
-  .puntoPeligro {
+  .pasoEstado {
     transition: none;
   }
 }

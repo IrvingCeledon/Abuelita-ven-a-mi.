@@ -1,144 +1,180 @@
 "use client";
 
 import { Suspense, useRef, type RefObject } from "react";
-import { Canvas, useFrame, useThree } from "@react-three/fiber";
+import { Canvas, useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { ORDEN, suavizar } from "@/components/escenario/medidas";
-import ModeloEstafador from "./ModeloEstafador";
+import { GUION_ESTATICA, moverCamaraTrampa, TIEMPOS_INTRO } from "./camaraTrampa";
+import ModeloAbuelita from "./ModeloAbuelita";
 import Telefono3D, { type CapasPantalla } from "./Telefono3D";
 import VidrioTrampa from "./VidrioTrampa";
-import { calcularColorFondo, type ConEscenaTrampa, type EstadoEscenaTrampa } from "./estadoTrampa";
+import {
+  calcularColorFondo,
+  type ConEscenaTrampa,
+  type EstadoEscenaTrampa,
+  type FaseIntro,
+} from "./estadoTrampa";
 
-const DURACION_TRANSICION = 0.85;
 const DURACION_PULSO = 0.45;
-const LUZ_AMBIENTE_CALMA = new THREE.Color("#FFF4DE");
-const LUZ_AMBIENTE_AGRESIVA = new THREE.Color("#C96D3B");
+const DURACION_ALERTA_PULSO = 0.9;
+const LUZ_AMBIENTE_SEGURA = new THREE.Color("#FFF6E5");
+const LUZ_AMBIENTE_AMENAZA = new THREE.Color("#B55336");
 
 type Props = ConEscenaTrampa & {
   capasPantalla: RefObject<CapasPantalla>;
+  independiente: boolean;
+  alCambiarFase: (nuevaFase: FaseIntro) => void;
 };
 
 /**
- * Escena 3D de la trampa: une la atmósfera reactiva, el modelo del estafador, el teléfono 3D
- * y la distorsión de vidrio. Activa `preserveDrawingBuffer` para poder capturar la imagen final
- * al copiar los resultados al portapapeles.
+ * Escena 3D de la trampa: coordina la estática sobre el animal, las pausas interactivas
+ * (frente a la abuelita -> detrás del hombro -> zoom al celular) y la atmósfera de 5 estados.
  */
-export default function EscenaTrampa({ escena, capasPantalla }: Props) {
+export default function EscenaTrampa({
+  escena,
+  capasPantalla,
+  independiente,
+  alCambiarFase,
+}: Props) {
   return (
     <Canvas
       flat
       dpr={[1, 1.5]}
-      gl={{ preserveDrawingBuffer: true }}
-      camera={{ fov: 34, position: [0, 0.05, 6.1] }}
-      onCreated={({ camera }) => camera.lookAt(0, 0, 0)}
+      gl={{ alpha: true, preserveDrawingBuffer: true }}
+      camera={{ fov: 34, position: [0.16, 0.28, -3.55] }}
     >
-      <DirectorTrampa escena={escena} />
-      <AtmosferaTrampa escena={escena} />
-      <Composicion esc={escena} capasPantalla={capasPantalla} />
+      <DirectorTrampa escena={escena} alCambiarFase={alCambiarFase} />
+      <AtmosferaTrampa escena={escena} independiente={independiente} />
+      <Suspense fallback={null}>
+        <ModeloAbuelita escena={escena} />
+        <Telefono3D escena={escena} capasPantalla={capasPantalla} />
+      </Suspense>
       <VidrioTrampa escena={escena} />
     </Canvas>
   );
 }
 
-/** Avanza el clima suavizado, la transición de vidrio y el pulso de error en cada cuadro. */
-function avanzarEscena(estado: EstadoEscenaTrampa, delta: number) {
-  estado.climaActual = suavizar(
-    estado.climaActual,
-    estado.climaMeta,
-    3.8,
+/** Avanza la estática, la cámara por tramos, el clima suavizado y los pulsos visuales. */
+function avanzarEscena(
+  estado: EstadoEscenaTrampa,
+  delta: number,
+  alCambiarFase: (nuevaFase: FaseIntro) => void,
+) {
+  estado.nivelActual = suavizar(
+    estado.nivelActual,
+    estado.nivelMeta,
+    3.4,
     delta,
     estado.sinMovimiento,
   );
 
   if (estado.sinMovimiento) {
-    estado.transicion = 0;
+    estado.estaticaAvance = 1;
+    estado.camaraAvance = 2;
     estado.pulsoError = 0;
+    estado.alertaPulso = 0;
     return;
   }
 
-  if (estado.transicion > 0) {
-    estado.transicion = Math.max(0, estado.transicion - delta / DURACION_TRANSICION);
-  }
   if (estado.pulsoError > 0) {
     estado.pulsoError = Math.max(0, estado.pulsoError - delta / DURACION_PULSO);
+  }
+  if (estado.alertaPulso > 0) {
+    estado.alertaPulso = Math.max(0, estado.alertaPulso - delta / DURACION_ALERTA_PULSO);
+  }
+
+  if (estado.fase === "estatica") {
+    estado.estaticaAvance = Math.min(1, estado.estaticaAvance + delta / TIEMPOS_INTRO.estatica);
+    if (estado.estaticaAvance >= 1) {
+      estado.fase = "calma";
+      alCambiarFase("calma");
+    }
+    return;
+  }
+
+  if (estado.fase === "viajeHombro") {
+    estado.camaraAvance = Math.min(1, estado.camaraAvance + delta / TIEMPOS_INTRO.viajeHombro);
+    if (estado.camaraAvance >= 1) {
+      estado.fase = "hombro";
+      alCambiarFase("hombro");
+    }
+    return;
+  }
+
+  if (estado.fase === "viajeZoom") {
+    estado.camaraAvance = Math.min(2, estado.camaraAvance + delta / TIEMPOS_INTRO.viajeZoom);
+    if (estado.camaraAvance >= 2) {
+      estado.fase = "jugando";
+      alCambiarFase("jugando");
+    }
   }
 }
 
 /**
- * Actualiza el estado 3D antes de dibujar las luces, los modelos y el vidrio.
+ * Actualiza el guion por tramos y mueve la cámara en cada cuadro.
  *
- * ! Corre en `ORDEN.carrusel` (antes que el resto).
+ * ! Corre en `ORDEN.carrusel` (antes que luces, modelos y vidrio).
  */
-function DirectorTrampa({ escena }: ConEscenaTrampa) {
-  useFrame((_, delta) => {
-    avanzarEscena(escena.current, delta);
+function DirectorTrampa({
+  escena,
+  alCambiarFase,
+}: ConEscenaTrampa & { alCambiarFase: (nuevaFase: FaseIntro) => void }) {
+  useFrame(({ camera }, delta) => {
+    const estado = escena.current;
+    avanzarEscena(estado, delta, alCambiarFase);
+    moverCamaraTrampa(camera, estado.camaraAvance);
   }, ORDEN.carrusel);
 
   return null;
 }
 
-/** Controla el color del fondo, la niebla y las luces según el clima entre agresivo y tranquilo. */
-function AtmosferaTrampa({ escena }: ConEscenaTrampa) {
-  const fondo = useRef<THREE.Color>(null);
+/** Controla el fondo transparente durante la estática inicial y los 5 tonos (Safe -> Scammed). */
+function AtmosferaTrampa({ escena, independiente }: ConEscenaTrampa & { independiente: boolean }) {
   const niebla = useRef<THREE.Fog>(null);
   const ambiental = useRef<THREE.AmbientLight>(null);
   const principal = useRef<THREE.DirectionalLight>(null);
-  const colorTemporal = useRef(new THREE.Color());
+  const fondoColor = useRef(new THREE.Color("#EAEFD8"));
   const colorLuz = useRef(new THREE.Color());
 
-  useFrame(() => {
-    const { colorBase, climaActual } = escena.current;
-    calcularColorFondo(colorTemporal.current, colorBase, climaActual);
-    fondo.current?.copy(colorTemporal.current);
-    niebla.current?.color.copy(colorTemporal.current);
+  useFrame(({ scene }) => {
+    const { colorBase, nivelActual, estaticaAvance, sinMovimiento } = escena.current;
+    const enFaseEstatica = !sinMovimiento && estaticaAvance < GUION_ESTATICA.cambioEscena;
 
-    const tension = THREE.MathUtils.clamp(-climaActual / 3, 0, 1);
-    const calma = THREE.MathUtils.clamp(climaActual / 3, 0, 1);
+    if (enFaseEstatica) {
+      scene.background = independiente ? colorBase : null;
+      return;
+    }
+
+    calcularColorFondo(fondoColor.current, colorBase, nivelActual);
+    scene.background = fondoColor.current;
+    niebla.current?.color.copy(fondoColor.current);
+
+    const tension = THREE.MathUtils.clamp(nivelActual / 4, 0, 1);
+    const calma = 1 - tension;
 
     if (ambiental.current) {
-      ambiental.current.intensity = 1.15 - tension * 0.65 + calma * 0.45;
-      colorLuz.current.copy(LUZ_AMBIENTE_CALMA).lerp(LUZ_AMBIENTE_AGRESIVA, tension);
+      ambiental.current.intensity = 0.55 + calma * 0.95;
+      colorLuz.current.copy(LUZ_AMBIENTE_SEGURA).lerp(LUZ_AMBIENTE_AMENAZA, tension * 0.85);
       ambiental.current.color.copy(colorLuz.current);
     }
     if (principal.current) {
-      principal.current.intensity = 1.6 - tension * 0.55 + calma * 0.35;
+      principal.current.intensity = 0.9 + calma * 0.9;
     }
   });
 
   return (
     <>
-      <color ref={fondo} attach="background" args={["#D9AA55"]} />
-      <fog ref={niebla} attach="fog" args={["#D9AA55", 7.5, 15]} />
-      <ambientLight ref={ambiental} intensity={1.15} color="#FFF4DE" />
+      <fog ref={niebla} attach="fog" args={["#EAEFD8", 6.5, 14]} />
+      <ambientLight ref={ambiental} intensity={1.35} color="#FFF6E5" />
+      {/* Luz frontal suave para que la cara feliz -> sorprendida de la abuelita se distinga */}
       <directionalLight
         ref={principal}
-        position={[2.8, 4.2, 4.5]}
+        position={[1.8, 3.6, -4.2]}
         intensity={1.6}
         color="#FFF6E5"
       />
-      <directionalLight position={[-4.5, 2.2, -2.5]} intensity={0.7} color="#D9AA55" />
+      {/* Contraluz cálido detrás del hombro */}
+      <directionalLight position={[3.2, 3.0, 3.8]} intensity={0.95} color="#F2CFA0" />
     </>
-  );
-}
-
-/** Ubica al estafador y el teléfono en la mitad izquierda sin chocar con el panel derecho. */
-function Composicion({
-  esc,
-  capasPantalla,
-}: {
-  esc: ConEscenaTrampa["escena"];
-  capasPantalla: RefObject<CapasPantalla>;
-}) {
-  const { viewport } = useThree();
-  const xTelefono = THREE.MathUtils.clamp(-viewport.width * 0.12, -0.95, -0.52);
-  const xEstafador = xTelefono - 0.68;
-
-  return (
-    <group>
-      <Suspense fallback={null}>
-        <ModeloEstafador escena={esc} posicion={[xEstafador, -2.5, -0.55]} />
-      </Suspense>
-      <Telefono3D escena={esc} posicion={[xTelefono, -0.04, 1.55]} capasPantalla={capasPantalla} />
-    </group>
   );
 }
