@@ -17,9 +17,12 @@ import {
 import { TIEMPOS_INTRO } from "./camaraTrampa";
 import ChatTelefono, { type BurbujaChat } from "./ChatTelefono";
 import {
-  copiarResultadoAlPortapapeles,
-  copiarSoloTexto,
+  compartirEnRed,
+  copiarCapturaConTexto,
+  descargarCapturaConTexto,
   type DatosCompartir,
+  type RedSocial,
+  type ResultadoCompartir,
   type ResumenTrampa,
 } from "./compartirResultado";
 import {
@@ -67,6 +70,13 @@ function feedbackInicial(conversacion: ConversacionTrampa): Retroalimentacion {
 }
 
 const TECLAS_IGNORADAS = new Set(["Escape", "Tab", "Shift", "Control", "Alt", "Meta"]);
+
+const REDES_COMPARTIR: readonly { id: RedSocial; etiqueta: string }[] = [
+  { id: "whatsapp", etiqueta: "WhatsApp" },
+  { id: "instagram", etiqueta: "Instagram" },
+  { id: "facebook", etiqueta: "Facebook" },
+  { id: "x", etiqueta: "X" },
+];
 
 /** Construye la lista inicial de burbujas con el primer mensaje del estafador. */
 function mensajesIniciales(conversacion: ConversacionTrampa): BurbujaChat[] {
@@ -152,7 +162,8 @@ function JuegoConversacion({
   const [escribiendo, setEscribiendo] = useState(false);
   const [textoGrande, setTextoGrande] = useState(false);
   const [mostrarCompartir, setMostrarCompartir] = useState(false);
-  const [avisoCompartir, setAvisoCompartir] = useState("");
+  const [compartiendo, setCompartiendo] = useState(false);
+  const [avisoCompartir, setAvisoCompartir] = useState<ResultadoCompartir | null>(null);
   const [feedback, setFeedback] = useState<Retroalimentacion>(() => feedbackInicial(conversacion));
 
   const escenaRef = useRef<EstadoEscenaTrampa>(escenaInicial(colorAnimal, sinMovimiento));
@@ -555,7 +566,8 @@ function JuegoConversacion({
     setEstadoJuego("jugando");
     setEscribiendo(false);
     setMostrarCompartir(false);
-    setAvisoCompartir("");
+    setCompartiendo(false);
+    setAvisoCompartir(null);
     setFeedback(feedbackInicial(conversacion));
     setLeyendaLista(false);
     setFaseIntro("jugando");
@@ -575,6 +587,7 @@ function JuegoConversacion({
       estado: estadosTrampa[paso.id] ?? "pendiente",
     }));
     return {
+      animal,
       nombreAnimal,
       colorAnimal,
       resultado: estadoJuego === "ganado" ? "ganado" : "estafado",
@@ -585,15 +598,25 @@ function JuegoConversacion({
     };
   };
 
-  const copiarCaptura = async () => {
-    const mensaje = await copiarResultadoAlPortapapeles(obtenerDatosCompartir());
-    setAvisoCompartir(mensaje);
+  const ejecutarCompartir = async (accion: () => Promise<ResultadoCompartir>) => {
+    if (compartiendo) return;
+    setCompartiendo(true);
+    try {
+      const resultado = await accion();
+      setAvisoCompartir(resultado);
+    } finally {
+      setCompartiendo(false);
+    }
   };
 
-  const copiarMensaje = async () => {
-    const mensaje = await copiarSoloTexto(obtenerDatosCompartir());
-    setAvisoCompartir(mensaje);
-  };
+  const alCopiarCaptura = () =>
+    ejecutarCompartir(() => copiarCapturaConTexto(obtenerDatosCompartir()));
+
+  const alGuardarCaptura = () =>
+    ejecutarCompartir(() => descargarCapturaConTexto(obtenerDatosCompartir()));
+
+  const alCompartirEnRed = (red: RedSocial) =>
+    ejecutarCompartir(() => compartirEnRed(red, obtenerDatosCompartir()));
 
   const terminado = estadoJuego !== "jugando";
   const tono = alertaActual.tono;
@@ -868,28 +891,50 @@ function JuegoConversacion({
         <div className={estilos.cajaCompartir}>
           <p className={estilos.compartirTitulo}>Share your result</p>
           <div className={estilos.compartirBotones}>
-            <button type="button" className={estilos.botonCopiar} onClick={copiarCaptura}>
-              Copy snapshot & message
+            <button
+              type="button"
+              className={estilos.botonCopiar}
+              disabled={compartiendo}
+              onClick={alCopiarCaptura}
+            >
+              Copy to clipboard
             </button>
-            <button type="button" className={estilos.botonRed} onClick={copiarMensaje}>
-              Copy text
+            <button
+              type="button"
+              className={estilos.botonRed}
+              disabled={compartiendo}
+              onClick={alGuardarCaptura}
+            >
+              Save image
             </button>
-            {["WhatsApp", "X", "Facebook"].map((red) => (
+            {REDES_COMPARTIR.map((red) => (
               <button
-                key={red}
+                key={red.id}
                 type="button"
                 className={estilos.botonRed}
-                onClick={() =>
-                  setAvisoCompartir(`${red} sharing is coming soon — use Copy snapshot for now.`)
-                }
+                disabled={compartiendo}
+                onClick={() => alCompartirEnRed(red.id)}
               >
-                {red}
+                {red.etiqueta}
               </button>
             ))}
           </div>
           {avisoCompartir && (
             <p className={estilos.estadoCompartir} aria-live="polite">
-              {avisoCompartir}
+              <span>{avisoCompartir.mensaje}</span>
+              {avisoCompartir.enlaceAlternativo && (
+                <>
+                  {" "}
+                  <a
+                    href={avisoCompartir.enlaceAlternativo.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={estilos.enlaceCompartir}
+                  >
+                    {avisoCompartir.enlaceAlternativo.etiqueta}
+                  </a>
+                </>
+              )}
             </p>
           )}
         </div>

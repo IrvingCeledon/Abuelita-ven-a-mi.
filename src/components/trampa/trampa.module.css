@@ -623,6 +623,7 @@
   margin-top: 0.95rem;
   padding: 0.95rem 1.05rem;
   border: 2px solid var(--linea);
+  border-radius: 12px;
   background: var(--caja);
 }
 
@@ -646,15 +647,23 @@
   color: var(--tinta);
   font-size: 1rem;
   font-weight: 700;
+  transition:
+    background-color 0.2s var(--salida),
+    color 0.2s var(--salida),
+    opacity 0.2s var(--salida);
 }
 
 .botonCopiar {
   padding: 0.55rem 1.15rem;
+  border: 1.5px solid transparent;
   border-radius: 99rem;
   background: var(--negro);
   color: var(--crema);
   font-size: 1rem;
   font-weight: 700;
+  transition:
+    opacity 0.2s var(--salida),
+    transform 0.2s var(--salida);
 }
 
 .panel[data-tono="oscuro"] .botonCopiar {
@@ -662,10 +671,43 @@
   color: var(--negro);
 }
 
+.botonRed:disabled,
+.botonCopiar:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
+
+@media (hover: hover) {
+  .botonRed:not(:disabled):hover {
+    background: var(--tinta);
+    color: var(--crema);
+  }
+
+  .panel[data-tono="oscuro"] .botonRed:not(:disabled):hover {
+    color: var(--negro);
+  }
+
+  .botonCopiar:not(:disabled):hover {
+    opacity: 0.88;
+  }
+}
+
 .estadoCompartir {
-  margin-top: 0.6rem;
+  margin-top: 0.65rem;
   font-size: 1rem;
   font-weight: 700;
+  line-height: 1.4;
+}
+
+.enlaceCompartir {
+  color: var(--tinta);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.enlaceCompartir:focus-visible {
+  outline: 3px solid var(--foco);
+  outline-offset: 3px;
 }
 
 /* ---------- Pantalla del teléfono 3D (420 × 780 px proyectados en `mobil.glb`) ---------- */
@@ -1221,6 +1263,8 @@
   .panel,
   .feedback,
   .botonSecundario,
+  .botonRed,
+  .botonCopiar,
   .opcionBoton,
   .respaldoVolver,
   .volverSolo,
