@@ -1,5 +1,17 @@
 /* ---------- Capa 3D de fondo (portaleada a Detalle o en /trampa) ---------- */
 
+/*
+ * Velocidad de los contornos intermitentes de amenaza en las opciones y en la sección activa.
+ * Menor duración = parpadeo más rápido; mayor duración = más lento y calmado.
+ */
+.escenaFondo,
+.panel {
+  --vel-contorno-seguro: 5.0s;
+  --vel-contorno-cautela: 3.25s;
+  --vel-contorno-duda: 2.75s;
+  --vel-contorno-peligro: 2.0s;
+}
+
 .escenaFondo {
   position: absolute;
   inset: 0;
@@ -135,16 +147,19 @@
   }
 }
 
-/* Pop-up discreto en la esquina inferior derecha para saltar toda la intro */
+/* Pop-up discreto en la esquina inferior derecha para saltar toda la intro (atajo: S) */
 .botonSaltar {
   position: absolute;
   right: 2rem;
   bottom: 2rem;
   z-index: 5;
-  padding: 0.6rem 1.25rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.55rem 0.95rem 0.55rem 1.15rem;
   border: 1.5px solid color-mix(in srgb, var(--crema) 50%, transparent);
   border-radius: 99rem;
-  background: color-mix(in srgb, var(--negro) 76%, transparent);
+  background: color-mix(in srgb, var(--negro) 78%, transparent);
   color: var(--crema);
   font-size: 1rem;
   font-weight: 700;
@@ -154,6 +169,34 @@
     background-color 0.2s var(--salida),
     border-color 0.2s var(--salida),
     color 0.2s var(--salida);
+}
+
+.teclaAtajo {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.55rem;
+  height: 1.55rem;
+  padding: 0 0.3rem;
+  border: 1px solid currentColor;
+  border-radius: 0.4rem;
+  font-family: inherit;
+  font-size: 0.85rem;
+  font-weight: 800;
+  line-height: 1;
+  opacity: 0.85;
+}
+
+.iconoSaltar {
+  flex-shrink: 0;
+  overflow: visible;
+}
+
+.flechaSaltarUno {
+  animation: pulsoFlechaSaltar 1.15s ease-in-out infinite;
+}
+
+.flechaSaltarDos {
+  animation: pulsoFlechaSaltar 1.15s 0.2s ease-in-out infinite;
 }
 
 .botonSaltar:focus-visible {
@@ -256,60 +299,10 @@
 }
 
 .instruccion {
-  margin-bottom: 0.85rem;
+  margin-bottom: 0.95rem;
   font-size: var(--letra);
   font-weight: 700;
   color: var(--tinta);
-}
-
-/* Barra con los 5 estados: Safe · Caution · Doubt · Danger · Scammed */
-.barraEstados {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 0.35rem;
-  margin-bottom: 0.95rem;
-}
-
-.pasoEstado {
-  padding: 0.42rem 0.25rem;
-  border-bottom: 3px solid var(--linea);
-  color: var(--tinta-suave);
-  font-size: 0.9rem;
-  font-weight: 700;
-  text-align: center;
-  opacity: 0.62;
-  transition:
-    opacity 0.3s var(--salida),
-    border-color 0.3s var(--salida),
-    background-color 0.3s var(--salida),
-    color 0.3s var(--salida);
-}
-
-.pasoEstado[data-activo="true"] {
-  opacity: 1;
-  color: var(--tinta);
-  border-bottom-color: var(--tinta);
-  background: var(--caja);
-  animation: pulsoEstado 0.55s var(--salida) both;
-}
-
-.pasoEstado[data-activo="true"][data-estado="seguro"] {
-  border-bottom-color: #2f5e1e;
-  color: var(--negro);
-  background: color-mix(in srgb, var(--lima) 55%, transparent);
-}
-
-.pasoEstado[data-activo="true"][data-estado="cautela"] {
-  border-bottom-color: #d9aa55;
-}
-
-.pasoEstado[data-activo="true"][data-estado="duda"] {
-  border-bottom-color: #e6864c;
-}
-
-.pasoEstado[data-activo="true"][data-estado="peligro"],
-.pasoEstado[data-activo="true"][data-estado="estafado"] {
-  border-bottom-color: #f24464;
 }
 
 .listaTrampas {
@@ -324,10 +317,40 @@
   display: flex;
   align-items: center;
   gap: 0.7rem;
-  padding: 0.45rem 0.85rem;
-  border-bottom: 1.5px solid var(--linea);
+  padding: 0.5rem 0.9rem;
+  border: 2px solid transparent;
+  border-bottom-color: var(--linea);
+  border-radius: 12px;
   font-size: var(--letra-chica);
   color: var(--tinta-suave);
+  transition:
+    border-color 0.3s var(--salida),
+    background-color 0.3s var(--salida),
+    box-shadow 0.3s var(--salida),
+    color 0.3s var(--salida);
+}
+
+/* Sección activa: hereda el mismo contorno intermitente de amenaza que las opciones y se quita al avanzar */
+.itemTrampa[data-actual="true"] {
+  color: var(--tinta);
+  font-weight: 700;
+  background: var(--caja);
+}
+
+.panel[data-alerta="seguro"] .itemTrampa[data-actual="true"] {
+  animation: contornoSeguro var(--vel-contorno-seguro) ease-in-out infinite;
+}
+
+.panel[data-alerta="cautela"] .itemTrampa[data-actual="true"] {
+  animation: contornoCautela var(--vel-contorno-cautela) ease-in-out infinite;
+}
+
+.panel[data-alerta="duda"] .itemTrampa[data-actual="true"] {
+  animation: contornoDuda var(--vel-contorno-duda) linear infinite;
+}
+
+.panel[data-alerta="peligro"] .itemTrampa[data-actual="true"] {
+  animation: contornoPeligro var(--vel-contorno-peligro) linear infinite;
 }
 
 .itemTrampa[data-estado="pass"],
@@ -387,27 +410,88 @@
 .feedback {
   min-height: 5.5rem;
   margin-bottom: 1rem;
-  padding: 0.9rem 1.05rem;
+  padding: 0.95rem 1.15rem;
+  border: 2px solid transparent;
   border-left: 4px solid var(--tinta);
+  border-radius: 12px;
   background: var(--caja);
   transition:
-    background-color 0.45s var(--salida),
-    border-color 0.45s var(--salida);
+    background-color 0.4s var(--salida),
+    border-color 0.4s var(--salida),
+    box-shadow 0.4s var(--salida);
+}
+
+/* Estilo amigable para pistas y respuestas acertadas (pista / pass / jaque) */
+.feedback[data-tipo="pista"],
+.feedback[data-tipo="pass"],
+.feedback[data-tipo="jaque"] {
+  border-color: color-mix(in srgb, #3b7a28 45%, transparent);
+  border-left: 5px solid #3b7a28;
+  border-radius: 16px;
+  background: color-mix(in srgb, #cef280 24%, var(--crema));
+  box-shadow: 0 6px 20px rgba(47, 94, 30, 0.12);
+}
+
+.panel[data-tono="oscuro"] .feedback[data-tipo="pista"],
+.panel[data-tono="oscuro"] .feedback[data-tipo="pass"],
+.panel[data-tono="oscuro"] .feedback[data-tipo="jaque"] {
+  border-color: rgba(206, 242, 128, 0.36);
+  border-left: 5px solid var(--lima);
+  background: color-mix(in srgb, #1c2c16 78%, transparent);
+  box-shadow: 0 6px 22px rgba(206, 242, 128, 0.12);
+}
+
+/* Estilo cauteloso para errores y respuestas fatales (fail / death) */
+.feedback[data-tipo="fail"],
+.feedback[data-tipo="death"] {
+  border-color: rgba(235, 110, 72, 0.55);
+  border-left: 5px solid #e0543a;
+  border-radius: 10px;
+  background: color-mix(in srgb, #e0543a 14%, var(--crema));
 }
 
 .panel[data-tono="oscuro"] .feedback[data-tipo="fail"],
 .panel[data-tono="oscuro"] .feedback[data-tipo="death"] {
-  border-left-color: #f26b5b;
-}
-
-.panel[data-tono="oscuro"] .feedback[data-tipo="jaque"] {
-  border-left-color: var(--lima);
+  border-color: rgba(242, 95, 76, 0.58);
+  border-left: 5px solid #f25f4c;
+  background: rgba(68, 18, 14, 0.78);
+  box-shadow: 0 6px 22px rgba(242, 68, 100, 0.18);
 }
 
 .feedbackTitulo {
-  margin-bottom: 0.2rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.25rem;
   font-size: var(--letra);
   font-weight: 800;
+}
+
+.badgeAmigable,
+.badgeCauteloso {
+  display: inline-grid;
+  place-items: center;
+  width: 1.55rem;
+  height: 1.55rem;
+  border-radius: 99rem;
+  font-size: 0.9rem;
+  font-weight: 900;
+  flex-shrink: 0;
+}
+
+.badgeAmigable {
+  background: #3b7a28;
+  color: var(--crema);
+}
+
+.panel[data-tono="oscuro"] .badgeAmigable {
+  background: var(--lima);
+  color: var(--negro);
+}
+
+.badgeCauteloso {
+  background: #e0543a;
+  color: var(--crema);
 }
 
 .feedbackTexto {
@@ -732,6 +816,24 @@
   background: #1f1915;
   scrollbar-width: thin;
   scrollbar-color: rgba(251, 243, 230, 0.25) transparent;
+  opacity: 1;
+  transform: translateY(0);
+  transition:
+    max-height 0.55s var(--salida),
+    opacity 0.4s var(--salida),
+    transform 0.5s var(--salida),
+    padding 0.45s var(--salida);
+}
+
+/* Se despliegan solo cuando ya terminó el zoom al teléfono */
+.bandejaOpciones[data-visible="false"] {
+  max-height: 0;
+  padding-top: 0;
+  padding-bottom: 0;
+  border-top-color: transparent;
+  overflow: hidden;
+  opacity: 0;
+  transform: translateY(18px);
 }
 
 .tituloOpciones {
@@ -748,13 +850,14 @@
 }
 
 .opcionBoton {
+  position: relative;
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 8px;
   width: 100%;
   padding: 9px 12px;
-  border: 1.5px solid rgba(251, 243, 230, 0.24);
+  border: 2px solid rgba(251, 243, 230, 0.2);
   border-radius: 12px;
   background: #2b231d;
   color: var(--crema);
@@ -764,8 +867,83 @@
   text-align: left;
   transition:
     background-color 0.2s var(--salida),
-    border-color 0.2s var(--salida),
+    border-color 0.25s var(--salida),
+    box-shadow 0.25s var(--salida),
     transform 0.15s var(--salida);
+}
+
+/*
+ * Contornos intermitentes según el nivel de amenaza (sin barra literal):
+ * - Seguro:   verde suave, aparece de vez en cuando con calma.
+ * - Cautela:  ámbar moderado, pulso intermitente constante.
+ * - Duda:     naranja tenso, destellos desiguales más seguidos.
+ * - Peligro:  rojo carmesí agresivo, parpadeo errático (respetando <= 2.5 Hz).
+ */
+.telefonoPantalla[data-alerta="seguro"] .opcionBoton {
+  animation: contornoSeguro var(--vel-contorno-seguro) ease-in-out infinite;
+}
+
+.telefonoPantalla[data-alerta="cautela"] .opcionBoton {
+  animation: contornoCautela var(--vel-contorno-cautela) ease-in-out infinite;
+}
+
+.telefonoPantalla[data-alerta="duda"] .opcionBoton {
+  animation: contornoDuda var(--vel-contorno-duda) linear infinite;
+}
+
+.telefonoPantalla[data-alerta="peligro"] .opcionBoton {
+  animation: contornoPeligro var(--vel-contorno-peligro) linear infinite;
+}
+
+.telefonoPantalla[data-alerta="seguro"] .opcionBoton:nth-child(2) {
+  animation-delay: 1.3s;
+}
+.telefonoPantalla[data-alerta="seguro"] .opcionBoton:nth-child(3) {
+  animation-delay: 2.7s;
+}
+.telefonoPantalla[data-alerta="seguro"] .opcionBoton:nth-child(4) {
+  animation-delay: 4s;
+}
+
+.telefonoPantalla[data-alerta="cautela"] .opcionBoton:nth-child(2) {
+  animation-delay: 0.75s;
+}
+.telefonoPantalla[data-alerta="cautela"] .opcionBoton:nth-child(3) {
+  animation-delay: 1.55s;
+}
+.telefonoPantalla[data-alerta="cautela"] .opcionBoton:nth-child(4) {
+  animation-delay: 2.3s;
+}
+
+.telefonoPantalla[data-alerta="duda"] .opcionBoton:nth-child(2) {
+  animation-duration: 1.85s;
+  animation-delay: 0.42s;
+}
+.telefonoPantalla[data-alerta="duda"] .opcionBoton:nth-child(3) {
+  animation-duration: 2.35s;
+  animation-delay: 0.95s;
+}
+.telefonoPantalla[data-alerta="duda"] .opcionBoton:nth-child(4) {
+  animation-duration: 1.7s;
+  animation-delay: 1.3s;
+}
+
+.telefonoPantalla[data-alerta="peligro"] .opcionBoton:nth-child(2) {
+  animation-duration: 1.15s;
+  animation-delay: 0.25s;
+}
+.telefonoPantalla[data-alerta="peligro"] .opcionBoton:nth-child(3) {
+  animation-duration: 1.55s;
+  animation-delay: 0.65s;
+}
+.telefonoPantalla[data-alerta="peligro"] .opcionBoton:nth-child(4) {
+  animation-duration: 1.25s;
+  animation-delay: 0.9s;
+}
+
+.telefonoPantalla[data-alerta="estafado"] .chatTerminado {
+  border: 2px solid #f24464;
+  box-shadow: 0 0 12px rgba(242, 68, 100, 0.45);
 }
 
 .opcionBoton:focus-visible {
@@ -818,6 +996,18 @@
   }
 }
 
+@keyframes pulsoFlechaSaltar {
+  0%,
+  100% {
+    opacity: 0.45;
+    transform: translateX(-1.5px);
+  }
+  50% {
+    opacity: 1;
+    transform: translateX(2.5px);
+  }
+}
+
 @keyframes brotarLeyenda {
   from {
     opacity: 0;
@@ -837,6 +1027,79 @@
   }
 }
 
+@keyframes contornoSeguro {
+  0%,
+  62%,
+  100% {
+    border-color: rgba(251, 243, 230, 0.2);
+    box-shadow: 0 0 0 0 rgba(206, 242, 128, 0);
+  }
+  78%,
+  86% {
+    border-color: rgba(206, 242, 128, 0.85);
+    box-shadow: 0 0 10px rgba(206, 242, 128, 0.28);
+  }
+}
+
+@keyframes contornoCautela {
+  0%,
+  44%,
+  100% {
+    border-color: rgba(251, 243, 230, 0.22);
+    box-shadow: 0 0 0 0 rgba(217, 170, 85, 0);
+  }
+  65%,
+  78% {
+    border-color: rgba(217, 170, 85, 0.92);
+    box-shadow: 0 0 11px rgba(217, 170, 85, 0.34);
+  }
+}
+
+@keyframes contornoDuda {
+  0%,
+  26%,
+  58%,
+  100% {
+    border-color: rgba(251, 243, 230, 0.22);
+    box-shadow: 0 0 0 0 rgba(235, 122, 60, 0);
+  }
+  38%,
+  46% {
+    border-color: rgba(235, 122, 60, 0.95);
+    box-shadow: 0 0 12px rgba(235, 122, 60, 0.42);
+  }
+  74%,
+  84% {
+    border-color: rgba(242, 107, 64, 0.85);
+    box-shadow: 0 0 9px rgba(235, 122, 60, 0.32);
+  }
+}
+
+@keyframes contornoPeligro {
+  0%,
+  18%,
+  48%,
+  72%,
+  100% {
+    border-color: rgba(242, 68, 100, 0.32);
+    box-shadow: 0 0 0 0 rgba(242, 68, 100, 0);
+  }
+  26%,
+  36% {
+    border-color: #f24464;
+    box-shadow: 0 0 14px rgba(242, 68, 100, 0.65);
+  }
+  58% {
+    border-color: #ff6b57;
+    box-shadow: 0 0 12px rgba(255, 107, 87, 0.55);
+  }
+  82%,
+  90% {
+    border-color: #f24464;
+    box-shadow: 0 0 15px rgba(242, 68, 100, 0.7);
+  }
+}
+
 @keyframes brotarBurbuja {
   from {
     opacity: 0;
@@ -850,8 +1113,31 @@
   .iconoAlerta,
   .leyendaAvanzar,
   .botonSaltar,
-  .pasoEstado[data-activo="true"] {
+  .flechaSaltarUno,
+  .flechaSaltarDos,
+  .telefonoPantalla .opcionBoton,
+  .itemTrampa[data-actual="true"] {
     animation: none;
+  }
+
+  .panel[data-alerta="seguro"] .itemTrampa[data-actual="true"],
+  .telefonoPantalla[data-alerta="seguro"] .opcionBoton {
+    border-color: rgba(206, 242, 128, 0.6);
+  }
+
+  .panel[data-alerta="cautela"] .itemTrampa[data-actual="true"],
+  .telefonoPantalla[data-alerta="cautela"] .opcionBoton {
+    border-color: rgba(217, 170, 85, 0.75);
+  }
+
+  .panel[data-alerta="duda"] .itemTrampa[data-actual="true"],
+  .telefonoPantalla[data-alerta="duda"] .opcionBoton {
+    border-color: rgba(235, 122, 60, 0.85);
+  }
+
+  .panel[data-alerta="peligro"] .itemTrampa[data-actual="true"],
+  .telefonoPantalla[data-alerta="peligro"] .opcionBoton {
+    border-color: #f24464;
   }
 
   .panel,

@@ -23,7 +23,6 @@ import {
   type ResumenTrampa,
 } from "./compartirResultado";
 import {
-  ESTADOS_ALERTA,
   escenaInicial,
   infoEstado,
   NIVEL_ESTAFADO,
@@ -154,6 +153,12 @@ function JuegoConversacion({
   const pasoActual = conversacion.pasos[Math.min(pasoIndice, totalTrampas - 1)];
   const jugandoActivo = faseIntro === "jugando";
   const esperandoAvance = (faseIntro === "alerta" && leyendaLista) || faseIntro === "hombro";
+  /** Muestra el botón Skip animado durante cada cambio de pantalla (animal->abuelita, abuelita->hombro, hombro->zoom). */
+  const enTransicion =
+    faseIntro === "estatica" ||
+    faseIntro === "calma" ||
+    faseIntro === "viajeHombro" ||
+    faseIntro === "viajeZoom";
 
   useEffect(() => {
     return () => {
@@ -245,22 +250,12 @@ function JuegoConversacion({
     }
   }, [faseIntro]);
 
-  /** Salta toda la introducción de una vez y lleva directo al teléfono listo para jugar. */
-  const saltarIntro = useCallback(() => {
-    setLeyendaLista(false);
-    setNivelEstado(NIVEL_INICIAL);
-    setFaseIntro("jugando");
-    escenaRef.current.fase = "jugando";
-    escenaRef.current.estaticaAvance = 1;
-    escenaRef.current.camaraAvance = 2;
-    escenaRef.current.nivelMeta = NIVEL_INICIAL;
-    escenaRef.current.nivelActual = NIVEL_INICIAL;
-    escenaRef.current.reaccion = "sorpresa";
-    escenaRef.current.pulsoError = 0;
-    escenaRef.current.alertaPulso = 0;
-  }, []);
-
-  /** Escucha cualquier tecla en toda la intro (antes o durante las pausas) para acelerar o avanzar. */
+  /**
+   * Escucha el teclado durante toda la intro:
+   * - Tecla `S` (atajo del botón `Skip`) y cualquier otra tecla (salvo Escape/Tab/modificadores)
+   *   brincan al siguiente paso de la secuencia:
+   *   estática -> abuela recibe mensaje -> panorámica del hombro -> zoom al teléfono con opciones.
+   */
   useEffect(() => {
     if (jugandoActivo) return;
     const alTeclear = (e: KeyboardEvent) => {
@@ -629,6 +624,7 @@ function JuegoConversacion({
               estadoJuego={estadoJuego}
               escribiendo={escribiendo}
               estadoAlerta={alertaActual.id}
+              mostrarOpciones={jugandoActivo}
               textoGrande={textoGrande}
               sinMovimiento={sinMovimiento}
               alCambiarTextoGrande={() => setTextoGrande((g) => !g)}
@@ -668,18 +664,36 @@ function JuegoConversacion({
         </button>
       )}
 
-      {/* Botón emergente discreto en la esquina inferior derecha para saltar la introducción */}
-      {!jugandoActivo && (
+      {/* Botón Skip con ícono animado que brinca a la siguiente animación/vista (atajo: S) */}
+      {enTransicion && (
         <button
+          key={faseIntro}
           type="button"
           data-avanzar="skip"
           className={estilos.botonSaltar}
+          aria-keyshortcuts="S"
           onClick={(e) => {
             e.stopPropagation();
-            saltarIntro();
+            avanzarIntro();
           }}
         >
-          Skip ››
+          <svg
+            className={estilos.iconoSaltar}
+            viewBox="0 0 24 24"
+            width="18"
+            height="18"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.4"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <polyline className={estilos.flechaSaltarUno} points="5 6 11 12 5 18" />
+            <polyline className={estilos.flechaSaltarDos} points="13 6 19 12 13 18" />
+          </svg>
+          <span>Skip</span>
+          <kbd className={estilos.teclaAtajo}>S</kbd>
         </button>
       )}
     </div>
@@ -704,28 +718,14 @@ function JuegoConversacion({
             : "Choose grandma’s reply inside the phone."}
       </p>
 
-      <div
-        key={nivelEstado}
-        className={estilos.barraEstados}
-        role="group"
-        aria-label={`Current mood: ${alertaActual.etiqueta}`}
-      >
-        {ESTADOS_ALERTA.map((estado) => (
-          <span
-            key={estado.id}
-            className={estilos.pasoEstado}
-            data-estado={estado.id}
-            data-activo={estado.nivel === nivelEstado}
-            aria-current={estado.nivel === nivelEstado ? "step" : undefined}
-          >
-            {estado.etiqueta}
-          </span>
-        ))}
-      </div>
+      <p className="sr-only" aria-live="polite">
+        {`Atmosphere: ${alertaActual.etiqueta}.`}
+      </p>
 
       <ol className={estilos.listaTrampas} aria-label="Conversation sections">
         {conversacion.pasos.map((paso, i) => {
           const estado = estadosTrampa[paso.id] ?? "pendiente";
+          const esActual = !terminado && i === pasoIndice;
           const icono =
             estado === "jaque"
               ? "★"
@@ -747,7 +747,12 @@ function JuegoConversacion({
                     ? "Missed"
                     : "";
           return (
-            <li key={paso.id} className={estilos.itemTrampa} data-estado={estado}>
+            <li
+              key={paso.id}
+              className={estilos.itemTrampa}
+              data-estado={estado}
+              data-actual={esActual}
+            >
               <span className={estilos.iconoTrampa} aria-hidden="true">
                 {icono}
               </span>
@@ -761,7 +766,19 @@ function JuegoConversacion({
       </ol>
 
       <div className={estilos.feedback} data-tipo={feedback.tipo} aria-live="polite">
-        <p className={estilos.feedbackTitulo}>{feedback.titulo}</p>
+        <p className={estilos.feedbackTitulo}>
+          {(feedback.tipo === "pista" || feedback.tipo === "pass" || feedback.tipo === "jaque") && (
+            <span className={estilos.badgeAmigable} aria-hidden="true">
+              {feedback.tipo === "jaque" ? "★" : feedback.tipo === "pass" ? "✓" : "✦"}
+            </span>
+          )}
+          {(feedback.tipo === "fail" || feedback.tipo === "death") && (
+            <span className={estilos.badgeCauteloso} aria-hidden="true">
+              !
+            </span>
+          )}
+          <span>{feedback.titulo}</span>
+        </p>
         <p className={estilos.feedbackTexto}>{feedback.texto}</p>
       </div>
 

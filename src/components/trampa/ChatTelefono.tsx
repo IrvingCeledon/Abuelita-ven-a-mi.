@@ -22,6 +22,7 @@ type Props = {
   estadoJuego: "jugando" | "ganado" | "estafado";
   escribiendo: boolean;
   estadoAlerta: EstadoAlerta;
+  mostrarOpciones: boolean;
   textoGrande: boolean;
   sinMovimiento: boolean;
   alCambiarTextoGrande: () => void;
@@ -41,6 +42,7 @@ export default function ChatTelefono({
   estadoJuego,
   escribiendo,
   estadoAlerta,
+  mostrarOpciones,
   textoGrande,
   sinMovimiento,
   alCambiarTextoGrande,
@@ -143,7 +145,11 @@ export default function ChatTelefono({
         )}
       </div>
 
-      <div className={estilos.bandejaOpciones}>
+      <div
+        className={estilos.bandejaOpciones}
+        data-visible={mostrarOpciones}
+        inert={!mostrarOpciones}
+      >
         {terminado ? (
           <p className={estilos.chatTerminado} data-resultado={estadoJuego}>
             {estadoJuego === "ganado"

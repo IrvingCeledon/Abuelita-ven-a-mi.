@@ -156,7 +156,8 @@ export default function VidrioTrampa({ escena }: ConEscenaTrampa) {
       pintor.render(scene, camera);
       if (!material.current) return;
 
-      const cobertura = tramoTrampa(estado.estaticaAvance, GUION_ESTATICA.sube);
+      const coberturaLineal = tramoTrampa(estado.estaticaAvance, GUION_ESTATICA.sube);
+      const cobertura = coberturaLineal ** 1.45;
       const { uColor, uCobertura, uModoCobertura, uTiempo } = material.current.uniforms;
       uColor.value.copy(estado.colorBase).convertLinearToSRGB();
       uCobertura.value = cobertura;

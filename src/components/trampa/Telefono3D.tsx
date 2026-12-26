@@ -20,7 +20,7 @@ const PANTALLA_ANCHO = 420 / PIXELES_POR_UNIDAD;
 const PANTALLA_ALTO = 780 / PIXELES_POR_UNIDAD;
 
 /** Posición del teléfono frente al pecho de la abuelita, entre sus dos palmas. */
-export const POSICION_TELEFONO: [number, number, number] = [0, -0.22, -0.98];
+export const POSICION_TELEFONO: [number, number, number] = [0, -0.22, -0.96];
 
 /** Centro exacto del área de pantalla de `mobil.glb` y escala realista de celular. */
 const CENTRO_MOBIL: [number, number, number] = [-0.0286, 0.1255, -0.011];
@@ -137,27 +137,28 @@ function crearTexturaVistaPrevia(): THREE.CanvasTexture | null {
   ctx.font = "500 14px sans-serif";
   ctx.fillText("Unknown number", 78, 78);
 
-  // Burbuja entrante
+  // Burbuja entrante del estafador (detrás del hombro solo se ve el mensaje, aún sin opciones)
   ctx.fillStyle = "#2A231E";
-  ctx.fillRect(20, 134, 340, 132);
+  ctx.fillRect(20, 134, 344, 152);
   ctx.fillStyle = "#FBF3E6";
-  ctx.font = "500 17px sans-serif";
-  ctx.fillText("Hi grandma, it's me! I had a", 36, 170);
-  ctx.fillText("minor car accident and my", 36, 196);
-  ctx.fillText("phone broke, texting from a", 36, 222);
-  ctx.fillText("friend's number...", 36, 248);
+  ctx.font = "500 18px sans-serif";
+  ctx.fillText("Hi grandma, it's me! I had a", 36, 172);
+  ctx.fillText("minor car accident and my", 36, 200);
+  ctx.fillText("phone broke, so I'm texting", 36, 228);
+  ctx.fillText("from a friend's number.", 36, 256);
 
-  // Bandeja inferior simulada
+  ctx.fillStyle = "rgba(251,243,230,0.55)";
+  ctx.font = "500 13px sans-serif";
+  ctx.fillText("2:14 PM", 296, 276);
+
+  // Barra inferior discreta de chat (las opciones se despliegan al hacer zoom al teléfono)
   ctx.fillStyle = "#1F1915";
-  ctx.fillRect(0, 495, 420, 285);
-  ctx.fillStyle = "#D9AA55";
-  ctx.font = "700 15px sans-serif";
-  ctx.fillText("Choose how to reply:", 20, 526);
-
+  ctx.fillRect(0, 704, 420, 76);
   ctx.fillStyle = "#2B231D";
-  for (let i = 0; i < 4; i += 1) {
-    ctx.fillRect(20, 542 + i * 54, 380, 44);
-  }
+  ctx.fillRect(20, 720, 380, 42);
+  ctx.fillStyle = "rgba(251,243,230,0.42)";
+  ctx.font = "500 15px sans-serif";
+  ctx.fillText("Message…", 36, 747);
 
   const textura = new THREE.CanvasTexture(lienzo);
   textura.colorSpace = THREE.SRGBColorSpace;
@@ -188,13 +189,35 @@ export default function Telefono3D({ escena, capasPantalla }: Props) {
     const copia = scene.clone(true);
     copia.traverse((obj) => {
       if (!(obj instanceof THREE.Mesh)) return;
+      const nombrePadre = obj.parent?.name ?? "";
+      const matOriginal = Array.isArray(obj.material) ? obj.material[0] : obj.material;
+      const nombreMat = matOriginal?.name ?? "";
+
+      // En `mobil.glb`, `group249180109` trae caras de colores coplanares con la tapa trasera negra
+      // (`mat23`) que provocan Z-fighting (triángulos grises/rayas en la espalda del celular).
+      // Ocultamos solo esas subpiezas coplanares dejando intactos el cuerpo negro, cámara y botones.
+      if (nombrePadre === "group249180109" && nombreMat !== "mat23") {
+        obj.visible = false;
+        return;
+      }
+
       const mat = Array.isArray(obj.material)
         ? obj.material.map((m) => m.clone())
         : obj.material.clone();
       const lista = Array.isArray(mat) ? mat : [mat];
+      const esDetalleTrasero =
+        nombrePadre === "group100529460" ||
+        nombrePadre === "group898106913" ||
+        nombrePadre === "group832145787" ||
+        nombrePadre === "group1917741858";
       lista.forEach((m) => {
         if ("roughness" in m) (m as THREE.MeshStandardMaterial).roughness = 0.78;
         if ("metalness" in m) (m as THREE.MeshStandardMaterial).metalness = 0.15;
+        if (esDetalleTrasero) {
+          m.polygonOffset = true;
+          m.polygonOffsetFactor = -1;
+          m.polygonOffsetUnits = -1;
+        }
       });
       obj.material = mat;
     });
@@ -272,8 +295,8 @@ export default function Telefono3D({ escena, capasPantalla }: Props) {
         colorLuz.current.lerp(COLOR_LUZ_ALERTA, alertaPulso * 0.85);
       }
       luzPantalla.current.color.copy(colorLuz.current);
-      const temblor = sinMovimiento ? 0 : Math.sin(t * 9) * tension * 0.2;
-      luzPantalla.current.intensity = 1.9 - tension * 0.25 + alertaPulso * 2.8 + temblor;
+      const temblor = sinMovimiento ? 0 : Math.sin(t * 9) * tension * 0.14;
+      luzPantalla.current.intensity = 0.85 - tension * 0.18 + alertaPulso * 2.2 + temblor;
     }
 
     if (pantalla.current) {

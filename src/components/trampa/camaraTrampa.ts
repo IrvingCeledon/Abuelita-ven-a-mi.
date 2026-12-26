@@ -2,8 +2,8 @@ import * as THREE from "three";
 
 /** Duraciones en segundos de cada tramo animado de la secuencia inicial. */
 export const TIEMPOS_INTRO = {
-  /** Estática creciente sobre el animal + despeje hacia la abuelita. */
-  estatica: 1.45,
+  /** Estática larga y gradual sobre el animal + despeje suave hacia la abuelita. */
+  estatica: 2.65,
   /** Pausa breve en estado Safe con la abuelita sonriendo antes de la primera alerta. */
   calma: 0.85,
   /** Pausa breve tras la alerta para mostrar su sorpresa antes de la leyenda "Press any key...". */
@@ -16,10 +16,10 @@ export const TIEMPOS_INTRO = {
 
 /** Tramos internos dentro de `estaticaAvance` (0 a 1). */
 export const GUION_ESTATICA = {
-  sube: [0.0, 0.68] as const,
-  cambioEscena: 0.68,
-  baja: [0.68, 1.0] as const,
-  reflejo: [0.48, 1.0] as const,
+  sube: [0.0, 0.72] as const,
+  cambioEscena: 0.72,
+  baja: [0.72, 1.0] as const,
+  reflejo: [0.56, 1.0] as const,
 } as const;
 
 /** Qué tanto avanza un tramo (0 antes, 1 después, suave en medio). */
@@ -38,8 +38,8 @@ type Punto = [x: number, y: number, z: number];
 const PARADAS_HOMBRO: { camara: Punto; mira: Punto }[] = [
   { camara: [0.16, 0.28, -3.55], mira: [0.0, 0.24, -0.25] },
   { camara: [1.45, 0.36, -2.25], mira: [0.0, 0.26, -0.35] },
-  { camara: [2.25, 0.42, -0.35], mira: [-0.02, 0.1, -0.7] },
-  { camara: [1.55, 0.42, 1.05], mira: [-0.04, 0.04, -0.98] },
+  { camara: [2.25, 0.42, -0.35], mira: [-0.02, 0.1, -0.68] },
+  { camara: [1.55, 0.42, 1.05], mira: [-0.04, 0.04, -0.92] },
 ];
 
 /**
@@ -48,9 +48,9 @@ const PARADAS_HOMBRO: { camara: Punto; mira: Punto }[] = [
  * - 2.0: Zoom hacia el celular pasando el hombro (la pantalla ocupa ~64 % de alto y se ven las manos).
  */
 const PARADAS_ZOOM: { camara: Punto; mira: Punto }[] = [
-  { camara: [1.55, 0.42, 1.05], mira: [-0.04, 0.04, -0.98] },
-  { camara: [0.92, 0.14, 0.48], mira: [0.08, -0.12, -0.98] },
-  { camara: [0.34, -0.14, -0.02], mira: [0.17, -0.22, -0.98] },
+  { camara: [1.55, 0.42, 1.05], mira: [-0.04, 0.04, -0.92] },
+  { camara: [0.92, 0.14, 0.48], mira: [0.08, -0.12, -0.92] },
+  { camara: [0.32, -0.14, 0.02], mira: [0.17, -0.22, -0.92] },
 ];
 
 const curva = (puntos: Punto[]) =>

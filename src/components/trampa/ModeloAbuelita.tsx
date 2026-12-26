@@ -5,8 +5,9 @@ import { useFrame } from "@react-three/fiber";
 import { useGLTF } from "@react-three/drei";
 import * as THREE from "three";
 import { clone } from "three/examples/jsm/utils/SkeletonUtils.js";
-import { GUION_ESTATICA } from "./camaraTrampa";
+import { GUION_ESTATICA, tramoTrampa } from "./camaraTrampa";
 import type { ConEscenaTrampa } from "./estadoTrampa";
+import { POSICION_TELEFONO } from "./Telefono3D";
 
 /** Modelo de la abuelita con huesos, morphs faciales propios (`feliz`, `sorprendida`, `parpadeo`) y manos separadas. */
 const MODELO_ABUELITA = "/modelos/abuelita.glb";
@@ -14,12 +15,12 @@ const MODELO_ABUELITA = "/modelos/abuelita.glb";
 /**
  * Posición base de la abuelita en el mundo:
  * - Girada `+Math.PI / 2` sobre Y para mirar hacia `-Z`.
- * - Desplazada en Y `-3.10` para que sus manos sostengan el celular pequeño en `[0, -0.22, -0.98]`
- *   sin atravesarlo y su rostro quede en `Y ≈ +0.72`.
+ * - Desplazada en Y `-3.10` para que sus manos sostengan el celular pequeño en `[0, -0.22, -0.96]`
+ *   y su rostro quede en `Y ≈ +0.72`.
  */
 const POSICION_ABUELITA: [number, number, number] = [0, -3.1, 0];
 
-/** Rotaciones calibradas para sujetar los bordes externos (`Z = ±0.13`) del celular sin atravesarlo. */
+/** Rotaciones naturales para sujetar el celular de tamaño normal frente al pecho con ambas manos. */
 const POSE_BRAZOS = {
   brazoL: new THREE.Quaternion(-0.4996, -0.3876, 0, 0.7747).normalize(),
   antebrazoL: new THREE.Quaternion(0.001, -0.6065, 0, 0.7951).normalize(),
@@ -29,12 +30,35 @@ const POSE_BRAZOS = {
   manoR: new THREE.Quaternion(-0.1919, -0.1021, 0, 0.9761).normalize(),
 } as const;
 
-/** Copia el modelo y vuelve sus materiales mates para igualar el estilo del museo. */
-function clonarMate(original: THREE.Object3D) {
+/** Matriz inversa aproximada del plano de pantalla del celular para recortar/difuminar solo los dedos encima. */
+function matrizInversaPantalla(): THREE.Matrix4 {
+  const matriz = new THREE.Matrix4();
+  const rotacion = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.14, 0.14, 0));
+  matriz.compose(new THREE.Vector3(...POSICION_TELEFONO), rotacion, new THREE.Vector3(1, 1, 1));
+  return matriz.invert();
+}
+
+type UniformesRecorte = {
+  uZoomMezcla: { value: number };
+  uMatrizInvPantalla: { value: THREE.Matrix4 };
+};
+
+/**
+ * Copia el modelo, vuelve mates sus materiales y configura en `manosAbuelita` un sombreador
+ * que difumina únicamente los píxeles de los dedos que tapan la pantalla del teléfono al hacer zoom,
+ * manteniendo el resto de las manos y brazos 100 % sólidos y sin mostrar articulaciones internas.
+ */
+function clonarMateConRecorte(original: THREE.Object3D) {
   const copia = clone(original);
+  const uniformes: UniformesRecorte = {
+    uZoomMezcla: { value: 0 },
+    uMatrizInvPantalla: { value: matrizInversaPantalla() },
+  };
+
   copia.traverse((objeto) => {
     if (!(objeto instanceof THREE.Mesh)) return;
     objeto.frustumCulled = false;
+    const esManos = objeto.name === "manosAbuelita";
     const material = Array.isArray(objeto.material)
       ? objeto.material.map((m) => m.clone())
       : objeto.material.clone();
@@ -42,17 +66,59 @@ function clonarMate(original: THREE.Object3D) {
     lista.forEach((m) => {
       if ("roughness" in m) (m as THREE.MeshStandardMaterial).roughness = 0.92;
       if ("metalness" in m) (m as THREE.MeshStandardMaterial).metalness = 0;
+
+      if (esManos) {
+        m.transparent = true;
+        // Mantiene escritura en profundidad y solo caras frontales: nunca se transparentan uniones internas
+        m.depthWrite = true;
+        m.side = THREE.FrontSide;
+        m.customProgramCacheKey = () => "abuelita-manos-difuminado-pantalla-v1";
+        m.onBeforeCompile = (shader: THREE.WebGLProgramParametersWithUniforms) => {
+          shader.uniforms.uZoomMezcla = uniformes.uZoomMezcla;
+          shader.uniforms.uMatrizInvPantalla = uniformes.uMatrizInvPantalla;
+          shader.vertexShader = shader.vertexShader
+            .replace("#include <common>", "#include <common>\nvarying vec3 vPosMundoMano;")
+            .replace(
+              "#include <project_vertex>",
+              "#include <project_vertex>\nvPosMundoMano = (modelMatrix * vec4(transformed, 1.0)).xyz;",
+            );
+          shader.fragmentShader = shader.fragmentShader
+            .replace(
+              "#include <common>",
+              `#include <common>
+              varying vec3 vPosMundoMano;
+              uniform float uZoomMezcla;
+              uniform mat4 uMatrizInvPantalla;`,
+            )
+            .replace(
+              "#include <dithering_fragment>",
+              `
+              if (uZoomMezcla > 0.001) {
+                vec3 pLocal = (uMatrizInvPantalla * vec4(vPosMundoMano, 1.0)).xyz;
+                // Empieza a difuminar suavemente desde antes de llegar al borde del celular
+                // para que los dedos desaparezcan de forma gradual sin cortes abruptos
+                vec2 distCaja = abs(pLocal.xy) - vec2(0.128, 0.22);
+                float distMobil = length(max(distCaja, 0.0)) + min(max(distCaja.x, distCaja.y), 0.0);
+                float mascara = smoothstep(-0.005, 0.155, distMobil);
+                float alphaFinal = mix(1.0, mascara, uZoomMezcla);
+                if (alphaFinal < 0.02) discard;
+                gl_FragColor.a *= alphaFinal;
+              }
+              #include <dithering_fragment>`,
+            );
+        };
+      }
     });
     objeto.material = material;
   });
-  return copia;
+
+  return { copia, uniformes };
 }
 
 /**
  * Modelo 3D de la abuelita (`abuelita.glb`) sosteniendo el celular normal con ambas manos.
- * Usa directamente los ojos y la boca originales del modelo mediante morph targets
- * (`feliz` -> `sorprendida` + `parpadeo`), y oculta torso/cabeza al hacer zoom cercano
- * para dejar visibles únicamente las manos sosteniendo el teléfono.
+ * Usa los ojos y la boca originales del modelo mediante morph targets (`feliz`, `sorprendida`, `parpadeo`),
+ * y al hacer zoom difumina únicamente los dedos que invaden la pantalla, dejando el resto normal.
  */
 export default function ModeloAbuelita({ escena }: ConEscenaTrampa) {
   const { scene } = useGLTF(MODELO_ABUELITA, false);
@@ -63,9 +129,10 @@ export default function ModeloAbuelita({ escena }: ConEscenaTrampa) {
   const pesoFeliz = useRef(1);
   const pesoSorpresa = useRef(0);
   const mallaCuerpoRef = useRef<THREE.SkinnedMesh | null>(null);
+  const uniformesRef = useRef<UniformesRecorte | null>(null);
 
   const rig = useMemo(() => {
-    const cuerpo = clonarMate(scene);
+    const { copia: cuerpo, uniformes } = clonarMateConRecorte(scene);
     const buscar = (nombre: string) => {
       const objeto = cuerpo.getObjectByName(nombre);
       return objeto ? { objeto, base: objeto.quaternion.clone() } : null;
@@ -73,6 +140,7 @@ export default function ModeloAbuelita({ escena }: ConEscenaTrampa) {
 
     return {
       cuerpo,
+      uniformes,
       cabeza: buscar("cabeza"),
       torso: buscar("torso"),
       brazoL: buscar("brazoL"),
@@ -88,8 +156,10 @@ export default function ModeloAbuelita({ escena }: ConEscenaTrampa) {
     mallaCuerpoRef.current = rig.cuerpo.getObjectByName(
       "cuerpoAbuelita",
     ) as THREE.SkinnedMesh | null;
+    uniformesRef.current = rig.uniformes;
     return () => {
       mallaCuerpoRef.current = null;
+      uniformesRef.current = null;
       rig.cuerpo.traverse((objeto) => {
         if (!(objeto instanceof THREE.Mesh)) return;
         const lista = Array.isArray(objeto.material) ? objeto.material : [objeto.material];
@@ -105,18 +175,22 @@ export default function ModeloAbuelita({ escena }: ConEscenaTrampa) {
     if (grupo.current) grupo.current.visible = visible;
     if (!visible) return;
 
-    // Al hacer zoom cercano hacia el celular, oculta torso/cabeza/hombros para ver solo las manos
+    // Al hacer zoom pasando el hombro, oculta torso/cabeza y activa el difuminado solo sobre la pantalla
     const mallaCuerpo = mallaCuerpoRef.current;
     const mostrarCuerpo = camaraAvance < 1.32;
     if (mallaCuerpo && mallaCuerpo.visible !== mostrarCuerpo) {
       mallaCuerpo.visible = mostrarCuerpo;
     }
 
+    if (uniformesRef.current) {
+      uniformesRef.current.uZoomMezcla.value = tramoTrampa(camaraAvance, [1.35, 1.92]);
+    }
+
     const t = sinMovimiento ? 0 : clock.elapsedTime;
     const temblor = sinMovimiento ? 0 : Math.sin(t * 2.1) * 0.01;
     const sobresalto = sinMovimiento ? 0 : Math.max(pulsoError, alertaPulso) * 0.09;
 
-    // Brazos doblados sosteniendo los costados del celular sin atravesarlo
+    // Brazos doblados sosteniendo los costados del celular de forma natural
     if (rig.brazoL) {
       euler.current.set(temblor, 0, -sobresalto * 0.4);
       rig.brazoL.objeto.quaternion
