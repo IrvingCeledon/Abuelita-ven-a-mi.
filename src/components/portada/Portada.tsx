@@ -21,7 +21,7 @@ const EscenaPortada = dynamic(() => import("./EscenaPortada"), { ssr: false });
 export default function Portada() {
   const seccion = useRef<HTMLDivElement>(null);
   const viaje = useRef<Viaje>({ avance: -1, sinMovimiento: false });
-  const entrada = useRef<Entrada>({ adentro: false, llega: 0, cierre: 0 });
+  const entrada = useRef<Entrada>({ camaraLista: false, adentro: false, llega: 0, cierre: 0 });
   const sinMovimiento = useSinMovimiento();
   const [momento, setMomento] = useState<"inicio" | "viaje" | "carrusel">("inicio");
 

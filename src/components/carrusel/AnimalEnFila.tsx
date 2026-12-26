@@ -175,7 +175,8 @@ export default function AnimalEnFila({
   useFrame(({ size, clock }, delta) => {
     if (!cuerpo.current) return;
     const { slider, abierto, cursor, sinMovimiento } = estado.current;
-    const { adentro, llega, cierre } = entrada.current;
+    const { camaraLista, adentro, llega, cierre } = entrada.current;
+    cuerpo.current.visible = camaraLista;
     const vista = vistaDe(size);
 
     const total = ANIMALES.length;

@@ -55,6 +55,7 @@ function avanzar(viaje: Viaje, scroll: number, delta: number, sinMovimiento: boo
 
 /** Le dice al carrusel si ya entramos al museo y cómo va su llegada. */
 function avisar(entrada: Entrada, avance: number) {
+  entrada.camaraLista = true;
   entrada.adentro = avance >= GUION.cruce;
   entrada.llega = tramo(avance, GUION.llegaAnimal);
   entrada.cierre = tramo(avance, GUION.cerrarCirculo);
