@@ -1,0 +1,681 @@
+/* ---------- Capa 3D de fondo (portaleada a Detalle o en /trampa) ---------- */
+
+.escenaFondo {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  isolation: isolate;
+  overflow: hidden;
+}
+
+.proyeccionExterna {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.proyeccionCamara {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  pointer-events: none;
+}
+
+.proyeccionObjeto {
+  position: absolute;
+  top: 0;
+  left: 0;
+  opacity: 0;
+  pointer-events: auto;
+}
+
+/* Protege la legibilidad del botón "Back" de `Detalle.tsx` cuando el fondo se oscurece. */
+.respaldoVolver {
+  position: absolute;
+  top: 1.15rem;
+  left: 2.15rem;
+  z-index: 3;
+  width: 9.5rem;
+  height: 3.75rem;
+  border-radius: 99rem;
+  background: var(--crema);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.45s var(--salida);
+}
+
+.escenaFondo[data-clima="agresivo"] .respaldoVolver {
+  opacity: 0.94;
+}
+
+/* ---------- Modo independiente en /trampa ---------- */
+
+.pantallaSola {
+  position: relative;
+  height: 100svh;
+  min-height: 40rem;
+  overflow: hidden;
+  background: var(--negro);
+}
+
+.volverSolo {
+  position: absolute;
+  top: 1.25rem;
+  left: 2.5rem;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.9rem 1.25rem;
+  border-radius: 99rem;
+  color: var(--negro);
+  font-size: var(--letra);
+  font-weight: 700;
+  text-decoration: none;
+  transition:
+    background-color 0.4s var(--salida),
+    color 0.4s var(--salida);
+}
+
+.pantallaSola[data-clima="agresivo"] .volverSolo {
+  background: color-mix(in srgb, var(--crema) 94%, transparent);
+}
+
+.panelSolo {
+  position: absolute;
+  top: 50%;
+  left: 56%;
+  z-index: 3;
+  width: min(36rem, 42vw);
+  translate: 0 -50%;
+}
+
+/* ---------- Panel derecho: peligro, trampas, explicaciones y compartir ---------- */
+
+.panel {
+  --tinta: var(--negro);
+  --tinta-suave: color-mix(in srgb, var(--negro) 72%, transparent);
+  --linea: color-mix(in srgb, var(--negro) 24%, transparent);
+  --caja: color-mix(in srgb, var(--crema) 36%, transparent);
+  --foco: var(--negro);
+
+  color: var(--tinta);
+  font-size: var(--letra-chica);
+  line-height: 1.4;
+  transition: color 0.45s var(--salida);
+}
+
+.panel[data-clima="agresivo"] {
+  --tinta: var(--crema);
+  --tinta-suave: color-mix(in srgb, var(--crema) 78%, transparent);
+  --linea: color-mix(in srgb, var(--crema) 24%, transparent);
+  --caja: color-mix(in srgb, var(--negro) 60%, transparent);
+  --foco: var(--lima);
+}
+
+.panel .titulo {
+  margin-bottom: 0.35rem;
+  font-family: var(--fuente-titulo), sans-serif;
+  font-size: clamp(3rem, 5.4vw, 5.2rem);
+  font-weight: 900;
+  line-height: 0.95;
+  white-space: nowrap;
+}
+
+.instruccion {
+  margin-bottom: 0.85rem;
+  font-size: var(--letra);
+  font-weight: 700;
+  color: var(--tinta);
+}
+
+.barraPeligro {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0.9rem;
+  padding: 0.55rem 0.9rem;
+  border-bottom: 2px solid var(--linea);
+  font-size: var(--letra-chica);
+  font-weight: 700;
+}
+
+.puntosPeligro {
+  display: flex;
+  gap: 0.45rem;
+}
+
+.puntoPeligro {
+  width: 0.95rem;
+  height: 0.95rem;
+  border: 2px solid var(--tinta);
+  border-radius: 99rem;
+  transition: background-color 0.3s var(--salida);
+}
+
+.puntoPeligro[data-activo="true"] {
+  background: #d95b43;
+  border-color: #d95b43;
+}
+
+.listaTrampas {
+  display: grid;
+  gap: 0.4rem;
+  margin-bottom: 0.95rem;
+  padding: 0;
+  list-style: none;
+}
+
+.itemTrampa {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0.45rem 0.85rem;
+  border-bottom: 1.5px solid var(--linea);
+  font-size: var(--letra-chica);
+  color: var(--tinta-suave);
+}
+
+.itemTrampa[data-estado="progreso"],
+.itemTrampa[data-estado="jaque"] {
+  color: var(--tinta);
+  font-weight: 700;
+}
+
+.itemTrampa[data-estado="jaque"] .nombreTrampa,
+.itemTrampa[data-estado="progreso"] .nombreTrampa {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.iconoTrampa {
+  display: inline-grid;
+  place-items: center;
+  width: 1.65rem;
+  height: 1.65rem;
+  border: 2px solid currentColor;
+  border-radius: 99rem;
+  font-size: 0.9rem;
+  font-weight: 800;
+  flex-shrink: 0;
+}
+
+.itemTrampa[data-estado="jaque"] .iconoTrampa {
+  background: var(--negro);
+  border-color: var(--negro);
+  color: var(--lima);
+}
+
+.panel[data-clima="agresivo"] .itemTrampa[data-estado="jaque"] .iconoTrampa {
+  background: var(--lima);
+  border-color: var(--lima);
+  color: var(--negro);
+}
+
+.etiquetaEstado {
+  margin-left: auto;
+  font-size: 0.95rem;
+  font-weight: 700;
+  opacity: 0.85;
+}
+
+.feedback {
+  min-height: 5.5rem;
+  margin-bottom: 1rem;
+  padding: 0.9rem 1.05rem;
+  border-left: 4px solid var(--tinta);
+  background: var(--caja);
+  transition:
+    background-color 0.45s var(--salida),
+    border-color 0.45s var(--salida);
+}
+
+.panel[data-clima="agresivo"] .feedback[data-tipo="error"] {
+  border-left-color: #e87a52;
+}
+
+.feedbackTitulo {
+  margin-bottom: 0.2rem;
+  font-size: var(--letra);
+  font-weight: 800;
+}
+
+.feedbackTexto {
+  font-size: var(--letra-chica);
+  line-height: 1.4;
+}
+
+.accionFinal {
+  margin-bottom: 1rem;
+  font-size: var(--letra-chica);
+  font-weight: 700;
+  line-height: 1.38;
+}
+
+.controles {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.panel[data-clima="agresivo"] .controles > button:first-child {
+  background: var(--lima);
+  color: var(--negro);
+}
+
+.botonSecundario {
+  padding: 0.85rem 1.45rem;
+  border: 2px solid var(--tinta);
+  border-radius: 99rem;
+  background: transparent;
+  color: var(--tinta);
+  font-size: var(--letra-chica);
+  font-weight: 700;
+  transition:
+    background-color 0.2s var(--salida),
+    color 0.2s var(--salida);
+}
+
+@media (hover: hover) {
+  .botonSecundario:hover {
+    background: var(--tinta);
+    color: var(--crema);
+  }
+
+  .panel[data-clima="agresivo"] .botonSecundario:hover {
+    color: var(--negro);
+  }
+}
+
+.cajaCompartir {
+  margin-top: 0.95rem;
+  padding: 0.95rem 1.05rem;
+  border: 2px solid var(--linea);
+  background: var(--caja);
+}
+
+.compartirTitulo {
+  margin-bottom: 0.65rem;
+  font-size: var(--letra-chica);
+  font-weight: 800;
+}
+
+.compartirBotones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+}
+
+.botonRed {
+  padding: 0.55rem 1rem;
+  border: 1.5px solid var(--tinta);
+  border-radius: 99rem;
+  background: transparent;
+  color: var(--tinta);
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.botonCopiar {
+  padding: 0.55rem 1.15rem;
+  border-radius: 99rem;
+  background: var(--negro);
+  color: var(--crema);
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.panel[data-clima="agresivo"] .botonCopiar {
+  background: var(--lima);
+  color: var(--negro);
+}
+
+.estadoCompartir {
+  margin-top: 0.6rem;
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+/* ---------- Pantalla del teléfono 3D (420 × 760 px = 1.05 × 1.90 u3D) ---------- */
+
+.telefonoPantalla {
+  --tam-chat: 16px;
+  --tam-opcion: 15px;
+
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 420px;
+  height: 760px;
+  overflow: hidden;
+  border-radius: 26px;
+  background: #171310;
+  color: var(--crema);
+  font-family: var(--fuente-texto), sans-serif;
+  box-shadow: inset 0 0 0 1px rgba(251, 243, 230, 0.12);
+  animation: entrarPantalla 0.65s 0.25s var(--salida) both;
+}
+
+.telefonoPantalla[data-grande="true"] {
+  --tam-chat: 20px;
+  --tam-opcion: 20px;
+}
+
+.telefonoPantalla[data-clima="agresivo"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(
+    to bottom,
+    rgba(255, 255, 255, 0.03) 0px,
+    rgba(255, 255, 255, 0.03) 1px,
+    transparent 2px,
+    transparent 4px
+  );
+}
+
+.barraEstado {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 22px 6px;
+  font-size: 13px;
+  font-weight: 700;
+  color: rgba(251, 243, 230, 0.72);
+  font-variant-numeric: tabular-nums;
+}
+
+.barraIconos {
+  letter-spacing: 0.02em;
+}
+
+.chatEncabezado {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px 13px;
+  border-bottom: 1px solid rgba(251, 243, 230, 0.12);
+  background: #201a16;
+}
+
+.avatar {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 99rem;
+  background: #d9aa55;
+  color: var(--negro);
+  font-size: 20px;
+  font-weight: 800;
+  flex-shrink: 0;
+}
+
+.contactoDatos {
+  min-width: 0;
+  flex: 1;
+}
+
+.contactoNombre {
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--crema);
+  line-height: 1.2;
+}
+
+.contactoEstado {
+  font-size: 14px;
+  color: rgba(251, 243, 230, 0.68);
+}
+
+.contactoEstado[data-escribiendo="true"] {
+  color: #d9aa55;
+  font-weight: 600;
+}
+
+.botonFuente {
+  padding: 6px 12px;
+  border: 1.5px solid rgba(251, 243, 230, 0.45);
+  border-radius: 99rem;
+  background: #2b231d;
+  color: var(--crema);
+  font-size: 15px;
+  font-weight: 800;
+  flex-shrink: 0;
+}
+
+.botonFuente[aria-pressed="true"] {
+  border-color: var(--lima);
+  background: var(--lima);
+  color: var(--negro);
+}
+
+.botonFuente:focus-visible {
+  outline: 3px solid var(--lima);
+  outline-offset: 2px;
+}
+
+.hilo {
+  flex: 1;
+  min-height: 170px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(251, 243, 230, 0.25) transparent;
+}
+
+.burbuja {
+  max-width: 90%;
+  padding: 11px 14px;
+  border-radius: 16px;
+  font-size: var(--tam-chat);
+  line-height: 1.36;
+  animation: brotarBurbuja 0.28s var(--salida) both;
+}
+
+.burbuja[data-autor="estafador"] {
+  align-self: flex-start;
+  border-bottom-left-radius: 4px;
+  background: #2a231e;
+  color: var(--crema);
+}
+
+.burbuja[data-autor="usuario"] {
+  align-self: flex-end;
+  border-bottom-right-radius: 4px;
+}
+
+.burbuja[data-autor="usuario"][data-resultado="jaque"] {
+  background: var(--lima);
+  color: var(--negro);
+}
+
+.burbuja[data-autor="usuario"][data-resultado="progreso"] {
+  background: #e6d19e;
+  color: var(--negro);
+}
+
+.burbuja[data-autor="usuario"][data-resultado="error"] {
+  background: #4e2418;
+  border: 1.5px dashed #e87a52;
+  color: var(--crema);
+}
+
+.burbujaTexto {
+  margin: 0;
+}
+
+.burbujaPie {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  font-size: 12px;
+  opacity: 0.85;
+}
+
+.etiquetaAcierto,
+.etiquetaProgreso {
+  font-weight: 800;
+}
+
+.etiquetaError {
+  font-weight: 700;
+  color: #ffd5c2;
+}
+
+.hora {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.burbujaSistema {
+  align-self: center;
+  margin: 6px 0;
+  padding: 6px 12px;
+  border-radius: 99rem;
+  background: rgba(251, 243, 230, 0.1);
+  color: rgba(251, 243, 230, 0.82);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.escribiendoPuntos {
+  margin: 0;
+  font-size: 18px;
+  letter-spacing: 0.18em;
+  color: #d9aa55;
+}
+
+.bandejaOpciones {
+  max-height: 49%;
+  overflow-y: auto;
+  padding: 11px 14px 14px;
+  border-top: 1px solid rgba(251, 243, 230, 0.14);
+  background: #1f1915;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(251, 243, 230, 0.25) transparent;
+}
+
+.tituloOpciones {
+  margin-bottom: 8px;
+  font-size: 14px;
+  font-weight: 700;
+  color: #d9aa55;
+}
+
+.listaOpciones {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.opcionBoton {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 9px 12px;
+  border: 1.5px solid rgba(251, 243, 230, 0.24);
+  border-radius: 12px;
+  background: #2b231d;
+  color: var(--crema);
+  font-size: var(--tam-opcion);
+  font-weight: 600;
+  line-height: 1.28;
+  text-align: left;
+  transition:
+    background-color 0.2s var(--salida),
+    border-color 0.2s var(--salida),
+    transform 0.15s var(--salida);
+}
+
+.opcionBoton:focus-visible {
+  outline: 3px solid var(--lima);
+  outline-offset: 2px;
+}
+
+@media (hover: hover) {
+  .opcionBoton:not(:disabled):hover {
+    border-color: var(--lima);
+    background: #382e25;
+  }
+}
+
+.opcionBoton:disabled {
+  cursor: default;
+}
+
+.opcionBoton[data-probada="true"] {
+  border-style: dashed;
+  border-color: rgba(232, 122, 82, 0.55);
+  background: rgba(78, 36, 24, 0.35);
+  color: rgba(251, 243, 230, 0.55);
+}
+
+.marcaProbada {
+  padding: 2px 7px;
+  border-radius: 99rem;
+  background: rgba(232, 122, 82, 0.25);
+  color: #ffd5c2;
+  font-size: 11px;
+  font-weight: 800;
+  flex-shrink: 0;
+}
+
+.chatTerminado {
+  margin: 0;
+  padding: 11px;
+  border-radius: 12px;
+  background: rgba(206, 242, 128, 0.14);
+  color: var(--lima);
+  font-size: 16px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.chatTerminado[data-resultado="estafado"] {
+  background: rgba(232, 122, 82, 0.2);
+  color: #ffd5c2;
+}
+
+@keyframes entrarPantalla {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
+@keyframes brotarBurbuja {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .telefonoPantalla,
+  .burbuja {
+    animation: none;
+  }
+
+  .panel,
+  .feedback,
+  .botonSecundario,
+  .opcionBoton,
+  .respaldoVolver,
+  .volverSolo,
+  .puntoPeligro {
+    transition: none;
+  }
+}
