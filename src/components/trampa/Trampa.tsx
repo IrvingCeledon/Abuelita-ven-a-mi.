@@ -57,8 +57,7 @@ type Retroalimentacion = {
 const FEEDBACK_INICIAL_PREDETERMINADO: Retroalimentacion = {
   tipo: "inicio",
   titulo: "Read carefully before replying",
-  texto:
-    "Grandma just received a suspicious message. Choose her reply inside the phone to keep her safe.",
+  texto: "You just received a suspicious message. Choose your reply inside the phone to stay safe.",
 };
 
 function feedbackInicial(conversacion: ConversacionTrampa): Retroalimentacion {
@@ -501,7 +500,7 @@ function JuegoConversacion({
       setEstadoJuego("ganado");
       setFeedback({
         tipo: "pass",
-        titulo: conversacion.introPanel?.victoriaPasoFinal ?? "You kept grandma safe",
+        titulo: conversacion.introPanel?.victoriaPasoFinal ?? "You stayed safe",
         texto: opcion.comentario,
       });
     } else {
@@ -824,7 +823,7 @@ function JuegoConversacion({
           ? "The scammer was stopped."
           : estadoJuego === "estafado"
             ? `${nombreAnimal} won this time.`
-            : (conversacion.introPanel?.instruccion ?? "Choose grandma’s reply inside the phone.")}
+            : (conversacion.introPanel?.instruccion ?? "Choose your reply inside the phone.")}
       </p>
 
       <p className="sr-only" aria-live="polite">

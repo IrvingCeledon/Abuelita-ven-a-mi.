@@ -94,7 +94,7 @@ export default function Carrusel({ entrada, listo = true, children }: Props) {
       <Marca oculta={hayAbierto || !listo} />
 
       <div className={estilos.controles} inert={hayAbierto || !listo}>
-        <Titulo className={estilos.pregunta}>Who is texting grandma?</Titulo>
+        <Titulo className={estilos.pregunta}>Who is behind the message?</Titulo>
         <p className={estilos.cuenta} aria-hidden>{`${centro + 1} of ${ANIMALES.length}`}</p>
         <div ref={pista} className={estilos.pista} onPointerDown={carrete.alPresionar}>
           {ANIMALES.map((animal, i) => (
