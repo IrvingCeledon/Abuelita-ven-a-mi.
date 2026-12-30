@@ -295,7 +295,7 @@ function JuegoConversacion({
   useEffect(() => {
     if (jugandoActivo) return;
     const alTeclear = (e: KeyboardEvent) => {
-      if (TECLAS_IGNORADAS.has(e.key)) return;
+      if (e.ctrlKey || e.metaKey || e.altKey || TECLAS_IGNORADAS.has(e.key)) return;
       e.preventDefault();
       avanzarIntro();
     };
@@ -646,12 +646,6 @@ function JuegoConversacion({
       data-tono={tono}
       data-alerta={alertaActual.id}
       data-respaldo-volver={mostrarRespaldoVolver}
-      onClick={(e) => {
-        if (jugandoActivo) return;
-        const objetivo = e.target as HTMLElement | null;
-        if (objetivo?.closest("a, button")) return;
-        avanzarIntro();
-      }}
     >
       {!independiente && <div className={estilos.respaldoVolver} aria-hidden="true" />}
       <EscenaTrampa
@@ -763,10 +757,7 @@ function JuegoConversacion({
           type="button"
           data-avanzar="true"
           className={estilos.leyendaAvanzar}
-          onClick={(e) => {
-            e.stopPropagation();
-            avanzarIntro();
-          }}
+          onClick={avanzarIntro}
         >
           {faseIntro === "alerta" ? textoAvanzarAlerta : textoAvanzarZoom}
         </button>
@@ -780,10 +771,7 @@ function JuegoConversacion({
           data-avanzar="skip"
           className={estilos.botonSaltar}
           aria-keyshortcuts="S"
-          onClick={(e) => {
-            e.stopPropagation();
-            avanzarIntro();
-          }}
+          onClick={avanzarIntro}
         >
           <svg
             className={estilos.iconoSaltar}
@@ -827,7 +815,7 @@ function JuegoConversacion({
       </p>
 
       <p className="sr-only" aria-live="polite">
-        {`Atmosphere: ${alertaActual.etiqueta}.`}
+        {`Status: ${alertaActual.etiqueta}.`}
       </p>
 
       <ol className={estilos.listaTrampas} aria-label="Conversation sections">

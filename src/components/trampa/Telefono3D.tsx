@@ -145,7 +145,16 @@ function partirLineas(ctx: CanvasRenderingContext2D, texto: string, anchoMax: nu
     }
   }
   if (actual) lineas.push(actual);
-  return lineas.slice(0, 5);
+  if (lineas.length > 5) {
+    const recortadas = lineas.slice(0, 5);
+    let ultima = recortadas[4];
+    while (ultima.length > 1 && ctx.measureText(`${ultima}...`).width > anchoMax) {
+      ultima = ultima.slice(0, -1).trimEnd();
+    }
+    recortadas[4] = `${ultima}...`;
+    return recortadas;
+  }
+  return lineas;
 }
 
 /**
