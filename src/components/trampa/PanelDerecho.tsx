@@ -1,10 +1,23 @@
 "use client";
 
+import { useState } from "react";
 import Boton from "@/components/base/Boton";
-import type { ConversacionTrampa } from "@/datos/mensajes";
+import type { ConversacionTrampa, TipoOpcion } from "@/datos/mensajes";
 import type { InfoEstadoAlerta } from "./estadoTrampa";
-import type { EstadoJuego, EstadoPaso, Retroalimentacion } from "./useJuegoTrampa";
+import type {
+  EstadoJuego,
+  EstadoPaso,
+  RegistroPaso,
+  Retroalimentacion,
+} from "./useJuegoTrampa";
 import estilos from "./trampa.module.css";
+
+const ROLE_LABELS: Record<TipoOpcion, string> = {
+  jaque: "Stops the scam",
+  pass: "Safer step",
+  fail: "Risky",
+  death: "Falls for trap",
+};
 
 type Props = {
   nombreAnimal: string;
@@ -13,11 +26,14 @@ type Props = {
   estadoJuego: EstadoJuego;
   pasoIndice: number;
   estadosTrampa: Record<string, EstadoPaso>;
+  historialPasos: Record<string, RegistroPaso>;
   feedback: Retroalimentacion;
   visible: boolean;
+  pendienteRebobinado: boolean;
   pausado: boolean;
   modo?: "3d" | "plano";
   refAncla?: (nodo: HTMLDivElement | null) => void;
+  alIniciarRebobinado: () => void;
   alPedirPista: () => void;
   alJugarDeNuevo: () => void;
   alTerminar: () => void;
@@ -26,7 +42,8 @@ type Props = {
 
 /**
  * Side panel (or stacked panel in 2D mode) showing the three scam red flags,
- * step-by-step feedback (including rewind explanations), and controls.
+ * an expandable accordion to inspect all four choices per completed section,
+ * step-by-step feedback, and manual rewind or replay controls.
  */
 export default function PanelDerecho({
   nombreAnimal,
@@ -35,23 +52,36 @@ export default function PanelDerecho({
   estadoJuego,
   pasoIndice,
   estadosTrampa,
+  historialPasos,
   feedback,
   visible,
+  pendienteRebobinado,
   pausado,
   modo = "3d",
   refAncla,
+  alIniciarRebobinado,
   alPedirPista,
   alJugarDeNuevo,
   alTerminar,
   alCompartir,
 }: Props) {
+  const [seccionAbiertaId, setSeccionAbiertaId] = useState<string | null>(null);
   const terminado = estadoJuego !== "jugando";
+  const tieneHistorial = Object.keys(historialPasos).length > 0;
+  const abiertaEfectiva = !tieneHistorial && !terminado ? null : seccionAbiertaId;
+
   const currentInstruction =
     estadoJuego === "ganado"
       ? "The scammer was stopped."
       : estadoJuego === "completado_con_alerta"
         ? "Simulation finished — review the red flags."
-        : (conversacion.introPanel?.instruccion ?? "Choose your reply inside the phone.");
+        : pendienteRebobinado
+          ? "Rewind to try a safer reply."
+          : (conversacion.introPanel?.instruccion ?? "Choose your reply inside the phone.");
+
+  const toggleSeccion = (id: string) => {
+    setSeccionAbiertaId((actual) => (actual === id ? null : id));
+  };
 
   return (
     <div
@@ -74,8 +104,13 @@ export default function PanelDerecho({
       <ol className={estilos.listaTrampas} aria-label="Conversation sections">
         {conversacion.pasos.map((paso, i) => {
           const estado = estadosTrampa[paso.id] ?? "pendiente";
+          const registro = historialPasos[paso.id];
           const isCurrent = !terminado && i === pasoIndice;
-          const revealedAtEnd = terminado && estado === "pendiente";
+          const esDesplegable = terminado || Boolean(registro);
+          const reveladaAlFinal = terminado && !registro;
+          const estaAbierta = esDesplegable && abiertaEfectiva === paso.id;
+          const detalleId = `detalle-trampa-${paso.id}`;
+
           const icon =
             estado === "jaque"
               ? "★"
@@ -91,30 +126,100 @@ export default function PanelDerecho({
               ? "Red flag spotted"
               : estado === "pass"
                 ? "Good reply"
-                : estado === "rebobinado"
+                : estado === "rebobinado" || estado === "death"
                   ? "Rewound"
-                  : estado === "death"
-                    ? "Rewound"
-                    : estado === "fail"
-                      ? "Risky reply"
-                      : revealedAtEnd
-                        ? "Red flag"
-                        : "";
+                  : estado === "fail"
+                    ? "Risky reply"
+                    : reveladaAlFinal
+                      ? "Red flag"
+                      : "";
+
+          if (!esDesplegable) {
+            return (
+              <li
+                key={paso.id}
+                className={estilos.itemTrampa}
+                data-estado={estado}
+                data-actual={isCurrent}
+              >
+                <span className={estilos.iconoTrampa} aria-hidden="true">
+                  {icon}
+                </span>
+                <span className={estilos.nombreTrampa}>{`Section ${i + 1}`}</span>
+              </li>
+            );
+          }
+
           return (
             <li
               key={paso.id}
-              className={estilos.itemTrampa}
+              className={estilos.itemTrampaDesplegable}
               data-estado={estado}
-              data-actual={isCurrent}
-              data-revelada={revealedAtEnd}
+              data-revelada={reveladaAlFinal}
+              data-abierta={estaAbierta}
             >
-              <span className={estilos.iconoTrampa} aria-hidden="true">
-                {icon}
-              </span>
-              <span className={estilos.nombreTrampa}>
-                {!terminado && estado === "pendiente" ? `Section ${i + 1}` : paso.senal}
-              </span>
-              {statusLabel && <span className={estilos.etiquetaEstado}>{statusLabel}</span>}
+              <button
+                type="button"
+                className={estilos.botonSeccion}
+                aria-expanded={estaAbierta}
+                aria-controls={detalleId}
+                onClick={() => toggleSeccion(paso.id)}
+              >
+                <span className={estilos.iconoTrampa} aria-hidden="true">
+                  {icon}
+                </span>
+                <span className={estilos.nombreTrampa}>{paso.senal}</span>
+                {statusLabel && <span className={estilos.etiquetaEstado}>{statusLabel}</span>}
+                <svg
+                  className={estilos.flechaAcordeon}
+                  viewBox="0 0 20 20"
+                  width="18"
+                  height="18"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <polyline points="5 8 10 13 15 8" />
+                </svg>
+              </button>
+
+              {estaAbierta && (
+                <div id={detalleId} className={estilos.acordeonContenido}>
+                  <p className={estilos.acordeonExplicacion}>{paso.explicacion}</p>
+                  <ul className={estilos.listaComparativa}>
+                    {paso.opciones.map((opcion) => {
+                      const fueElegida = registro?.opcionElegidaId === opcion.id;
+                      const fueReemplazo = registro?.opcionReemplazoId === opcion.id;
+                      return (
+                        <li
+                          key={opcion.id}
+                          className={estilos.opcionComparativa}
+                          data-tipo={opcion.tipo}
+                          data-elegida={fueElegida ? "true" : undefined}
+                          data-reemplazo={fueReemplazo ? "true" : undefined}
+                        >
+                          <div className={estilos.opcionCabecera}>
+                            <span className={estilos.rolOpcion} data-tipo={opcion.tipo}>
+                              {ROLE_LABELS[opcion.tipo]}
+                            </span>
+                            {fueElegida && (
+                              <span className={estilos.badgeEleccion}>Your choice</span>
+                            )}
+                            {fueReemplazo && (
+                              <span className={estilos.badgeReemplazo}>Safer reply used</span>
+                            )}
+                          </div>
+                          <p className={estilos.opcionTextoComparativa}>“{opcion.texto}”</p>
+                          <p className={estilos.opcionComentario}>{opcion.comentario}</p>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              )}
             </li>
           );
         })}
@@ -156,6 +261,8 @@ export default function PanelDerecho({
               See the other animals
             </button>
           </>
+        ) : pendienteRebobinado ? (
+          <Boton onClick={alIniciarRebobinado}>Rewind and try a safer reply</Boton>
         ) : (
           <button
             type="button"

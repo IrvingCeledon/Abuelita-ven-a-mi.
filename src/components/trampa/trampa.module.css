@@ -371,6 +371,15 @@
   transform: translateY(0);
 }
 
+/* Keep the 3D desktop panel scrollable when an answer-comparison accordion is expanded. */
+.panel[data-modo="3d"] {
+  max-height: calc(100svh - 4rem);
+  overflow-y: auto;
+  padding-right: 0.35rem;
+  scrollbar-width: thin;
+  scrollbar-color: var(--linea) transparent;
+}
+
 .panel[data-tono="oscuro"] {
   --tinta: var(--crema);
   --tinta-suave: color-mix(in srgb, var(--crema) 78%, transparent);
@@ -444,13 +453,17 @@
 }
 
 .itemTrampa[data-estado="pass"],
-.itemTrampa[data-estado="jaque"] {
+.itemTrampa[data-estado="jaque"],
+.itemTrampaDesplegable[data-estado="pass"] .botonSeccion,
+.itemTrampaDesplegable[data-estado="jaque"] .botonSeccion {
   color: var(--tinta);
   font-weight: 700;
 }
 
 .itemTrampa[data-estado="jaque"] .nombreTrampa,
-.itemTrampa[data-estado="pass"] .nombreTrampa {
+.itemTrampa[data-estado="pass"] .nombreTrampa,
+.itemTrampaDesplegable[data-estado="jaque"] .nombreTrampa,
+.itemTrampaDesplegable[data-estado="pass"] .nombreTrampa {
   text-decoration: underline;
   text-underline-offset: 4px;
 }
@@ -458,7 +471,11 @@
 .itemTrampa[data-estado="fail"],
 .itemTrampa[data-estado="death"],
 .itemTrampa[data-estado="rebobinado"],
-.itemTrampa[data-revelada="true"] {
+.itemTrampa[data-revelada="true"],
+.itemTrampaDesplegable[data-estado="fail"] .botonSeccion,
+.itemTrampaDesplegable[data-estado="death"] .botonSeccion,
+.itemTrampaDesplegable[data-estado="rebobinado"] .botonSeccion,
+.itemTrampaDesplegable[data-revelada="true"] .botonSeccion {
   color: var(--tinta);
 }
 
@@ -474,13 +491,15 @@
   flex-shrink: 0;
 }
 
-.itemTrampa[data-estado="jaque"] .iconoTrampa {
+.itemTrampa[data-estado="jaque"] .iconoTrampa,
+.itemTrampaDesplegable[data-estado="jaque"] .iconoTrampa {
   background: var(--negro);
   border-color: var(--negro);
   color: var(--lima);
 }
 
-.panel[data-tono="oscuro"] .itemTrampa[data-estado="jaque"] .iconoTrampa {
+.panel[data-tono="oscuro"] .itemTrampa[data-estado="jaque"] .iconoTrampa,
+.panel[data-tono="oscuro"] .itemTrampaDesplegable[data-estado="jaque"] .iconoTrampa {
   background: var(--lima);
   border-color: var(--lima);
   color: var(--negro);
@@ -488,24 +507,30 @@
 
 /* AA-compliant coral/crimson icon tones on both light Safe and dark alert panels. */
 .itemTrampa[data-estado="fail"] .iconoTrampa,
-.itemTrampa[data-estado="death"] .iconoTrampa {
+.itemTrampa[data-estado="death"] .iconoTrampa,
+.itemTrampaDesplegable[data-estado="fail"] .iconoTrampa,
+.itemTrampaDesplegable[data-estado="death"] .iconoTrampa {
   border-color: #a62b20;
   color: #a62b20;
 }
 
 .panel[data-tono="oscuro"] .itemTrampa[data-estado="fail"] .iconoTrampa,
-.panel[data-tono="oscuro"] .itemTrampa[data-estado="death"] .iconoTrampa {
+.panel[data-tono="oscuro"] .itemTrampa[data-estado="death"] .iconoTrampa,
+.panel[data-tono="oscuro"] .itemTrampaDesplegable[data-estado="fail"] .iconoTrampa,
+.panel[data-tono="oscuro"] .itemTrampaDesplegable[data-estado="death"] .iconoTrampa {
   border-color: #ffaa9c;
   color: #ffaa9c;
 }
 
 /* Warm amber icon tone for rewound steps with AA contrast on both light and dark panels. */
-.itemTrampa[data-estado="rebobinado"] .iconoTrampa {
+.itemTrampa[data-estado="rebobinado"] .iconoTrampa,
+.itemTrampaDesplegable[data-estado="rebobinado"] .iconoTrampa {
   border-color: #8c4f00;
   color: #8c4f00;
 }
 
-.panel[data-tono="oscuro"] .itemTrampa[data-estado="rebobinado"] .iconoTrampa {
+.panel[data-tono="oscuro"] .itemTrampa[data-estado="rebobinado"] .iconoTrampa,
+.panel[data-tono="oscuro"] .itemTrampaDesplegable[data-estado="rebobinado"] .iconoTrampa {
   border-color: #f2b65a;
   color: #f2b65a;
 }
@@ -514,7 +539,189 @@
   margin-left: auto;
   font-size: 0.95rem;
   font-weight: 700;
-  opacity: 0.85;
+  opacity: 0.9;
+  white-space: nowrap;
+}
+
+/* Expandable completed section accordion inside PanelDerecho. */
+.itemTrampaDesplegable {
+  border: 1.5px solid var(--linea);
+  border-radius: 12px;
+  background: var(--caja);
+  overflow: hidden;
+}
+
+.botonSeccion {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  width: 100%;
+  padding: 0.55rem 0.9rem;
+  border: 0;
+  background: transparent;
+  color: var(--tinta);
+  font-size: var(--letra-chica);
+  font-weight: 600;
+  text-align: left;
+  transition: background-color 0.2s var(--salida);
+}
+
+.botonSeccion:focus-visible {
+  outline: 3px solid var(--foco);
+  outline-offset: -3px;
+}
+
+@media (hover: hover) {
+  .botonSeccion:hover {
+    background: color-mix(in srgb, var(--tinta) 8%, transparent);
+  }
+}
+
+.flechaAcordeon {
+  flex-shrink: 0;
+  transition: transform 0.2s var(--salida);
+}
+
+.itemTrampaDesplegable[data-abierta="true"] .flechaAcordeon {
+  transform: rotate(180deg);
+}
+
+.acordeonContenido {
+  padding: 0.65rem 0.9rem 0.85rem;
+  border-top: 1px solid var(--linea);
+  background: color-mix(in srgb, var(--crema) 62%, transparent);
+}
+
+.panel[data-tono="oscuro"] .acordeonContenido {
+  background: rgba(15, 12, 10, 0.55);
+}
+
+.acordeonExplicacion {
+  margin-bottom: 0.7rem;
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.42;
+  color: var(--tinta);
+}
+
+.listaComparativa {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.opcionComparativa {
+  padding: 0.65rem 0.75rem;
+  border: 1.5px solid var(--linea);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--crema) 82%, transparent);
+  color: var(--negro);
+}
+
+.panel[data-tono="oscuro"] .opcionComparativa {
+  background: rgba(23, 19, 16, 0.88);
+  color: var(--crema);
+}
+
+.opcionComparativa[data-elegida="true"] {
+  border-color: var(--negro);
+}
+
+.panel[data-tono="oscuro"] .opcionComparativa[data-elegida="true"] {
+  border-color: var(--crema);
+}
+
+.opcionComparativa[data-reemplazo="true"] {
+  border-color: #2c5e1c;
+}
+
+.panel[data-tono="oscuro"] .opcionComparativa[data-reemplazo="true"] {
+  border-color: var(--lima);
+}
+
+.opcionCabecera {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin-bottom: 0.3rem;
+}
+
+.rolOpcion {
+  padding: 0.14rem 0.5rem;
+  border-radius: 99rem;
+  font-size: 0.82rem;
+  font-weight: 800;
+  line-height: 1.3;
+}
+
+.rolOpcion[data-tipo="jaque"],
+.rolOpcion[data-tipo="pass"] {
+  background: rgba(44, 94, 28, 0.16);
+  color: #1f4f16;
+}
+
+.panel[data-tono="oscuro"] .rolOpcion[data-tipo="jaque"],
+.panel[data-tono="oscuro"] .rolOpcion[data-tipo="pass"] {
+  background: rgba(206, 242, 128, 0.16);
+  color: var(--lima);
+}
+
+.rolOpcion[data-tipo="fail"],
+.rolOpcion[data-tipo="death"] {
+  background: rgba(166, 43, 32, 0.14);
+  color: #8c241b;
+}
+
+.panel[data-tono="oscuro"] .rolOpcion[data-tipo="fail"],
+.panel[data-tono="oscuro"] .rolOpcion[data-tipo="death"] {
+  background: rgba(255, 170, 156, 0.16);
+  color: #ffaa9c;
+}
+
+.badgeEleccion,
+.badgeReemplazo {
+  padding: 0.14rem 0.55rem;
+  border-radius: 99rem;
+  font-size: 0.82rem;
+  font-weight: 800;
+  line-height: 1.3;
+}
+
+.badgeEleccion {
+  background: var(--negro);
+  color: var(--crema);
+}
+
+.panel[data-tono="oscuro"] .badgeEleccion {
+  background: var(--crema);
+  color: var(--negro);
+}
+
+.badgeReemplazo {
+  background: #2c5e1c;
+  color: var(--crema);
+}
+
+.panel[data-tono="oscuro"] .badgeReemplazo {
+  background: var(--lima);
+  color: var(--negro);
+}
+
+.opcionTextoComparativa {
+  margin-bottom: 0.25rem;
+  font-size: 0.96rem;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.opcionComentario {
+  font-size: 0.92rem;
+  line-height: 1.38;
+  opacity: 0.9;
 }
 
 .feedback {
@@ -1332,6 +1539,45 @@
   color: #f8dfa4;
 }
 
+/* Manual rewind prompt shown inside the chat tray when a risky reply pauses the thread. */
+.avisoRebobinar {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.textoRebobinar {
+  margin: 0;
+  color: var(--crema);
+  font-size: var(--tam-opcion);
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.botonRebobinarChat {
+  width: 100%;
+  padding: 0.72rem 1rem;
+  border: 2px solid var(--lima);
+  border-radius: 12px;
+  background: var(--lima);
+  color: var(--negro);
+  font-size: var(--tam-opcion);
+  font-weight: 800;
+  text-align: center;
+  transition: opacity 0.2s var(--salida);
+}
+
+.botonRebobinarChat:focus-visible {
+  outline: 3px solid var(--crema);
+  outline-offset: 2px;
+}
+
+@media (hover: hover) {
+  .botonRebobinarChat:hover {
+    opacity: 0.9;
+  }
+}
+
 /* ---------- Fluid 2D mode (`sin3D` or compact viewport) ---------- */
 
 .escenaPlana {
@@ -1700,7 +1946,10 @@
   .panel,
   .feedback,
   .botonSecundario,
+  .botonSeccion,
+  .flechaAcordeon,
   .opcionBoton,
+  .botonRebobinarChat,
   .botonSaltarPlano,
   .respaldoVolver,
   .volverSolo,

@@ -176,16 +176,19 @@ function JuegoConversacion({
     pasoIndice,
     pasoActual,
     estadosTrampa,
+    historialPasos,
     mensajes,
     nivelEstado,
     setNivelEstado,
     alertaActual,
     estadoJuego,
     escribiendo,
+    pendienteRebobinado,
     rebobinando,
     pausado,
     feedback,
     alElegirOpcion,
+    iniciarRebobinado,
     saltarRebobinado,
     pedirPista,
     reiniciarJuego,
@@ -359,6 +362,7 @@ function JuegoConversacion({
       estadoJuego={estadoJuego}
       escribiendo={escribiendo}
       pausado={pausado}
+      pendienteRebobinado={pendienteRebobinado}
       rebobinando={rebobinando}
       modo={modoVista}
       estadoAlerta={alertaActual.id}
@@ -367,6 +371,7 @@ function JuegoConversacion({
       sinMovimiento={sinMovimiento}
       alCambiarTextoGrande={() => setTextoGrande((g) => !g)}
       alElegir={alElegirOpcion}
+      alIniciarRebobinado={iniciarRebobinado}
       alSaltarRebobinado={saltarRebobinado}
     />
   ) : (
@@ -381,6 +386,7 @@ function JuegoConversacion({
       estadoJuego={estadoJuego}
       escribiendo={escribiendo}
       pausado={pausado}
+      pendienteRebobinado={pendienteRebobinado}
       rebobinando={rebobinando}
       modo={modoVista}
       estadoAlerta={alertaActual.id}
@@ -389,6 +395,7 @@ function JuegoConversacion({
       sinMovimiento={sinMovimiento}
       alCambiarTextoGrande={() => setTextoGrande((g) => !g)}
       alElegir={alElegirOpcion}
+      alIniciarRebobinado={iniciarRebobinado}
       alSaltarRebobinado={saltarRebobinado}
     />
   );
@@ -401,11 +408,14 @@ function JuegoConversacion({
       estadoJuego={estadoJuego}
       pasoIndice={pasoIndice}
       estadosTrampa={estadosTrampa}
+      historialPasos={historialPasos}
       feedback={feedback}
       visible={jugandoActivo}
+      pendienteRebobinado={pendienteRebobinado}
       pausado={pausado}
       modo={modoVista}
       refAncla={modoPlano ? undefined : alMontarAncla}
+      alIniciarRebobinado={iniciarRebobinado}
       alPedirPista={pedirPista}
       alJugarDeNuevo={jugarDeNuevo}
       alTerminar={alTerminar}

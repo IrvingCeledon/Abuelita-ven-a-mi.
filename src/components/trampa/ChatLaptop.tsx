@@ -18,6 +18,7 @@ type Props = {
   estadoJuego: EstadoJuego;
   escribiendo: boolean;
   pausado?: boolean;
+  pendienteRebobinado?: boolean;
   rebobinando?: boolean;
   modo?: "3d" | "plano";
   estadoAlerta: EstadoAlerta;
@@ -26,6 +27,7 @@ type Props = {
   sinMovimiento: boolean;
   alCambiarTextoGrande: () => void;
   alElegir: (opcion: OpcionRespuesta) => void;
+  alIniciarRebobinado?: () => void;
   alSaltarRebobinado?: () => void;
 };
 
@@ -45,6 +47,7 @@ export default function ChatLaptop({
   estadoJuego,
   escribiendo,
   pausado = false,
+  pendienteRebobinado = false,
   rebobinando = false,
   modo = "3d",
   estadoAlerta,
@@ -53,6 +56,7 @@ export default function ChatLaptop({
   sinMovimiento,
   alCambiarTextoGrande,
   alElegir,
+  alIniciarRebobinado,
   alSaltarRebobinado,
 }: Props) {
   const hiloRef = useRef<HTMLDivElement>(null);
@@ -195,6 +199,19 @@ export default function ChatLaptop({
               ? "Thread closed · You stayed safe"
               : "Simulation finished · Review the red flags"}
           </p>
+        ) : pendienteRebobinado ? (
+          <div className={estilos.avisoRebobinar}>
+            <p className={estilos.textoRebobinar}>
+              See how they replied? Rewind this message and try a safer reply.
+            </p>
+            <button
+              type="button"
+              className={estilos.botonRebobinarChat}
+              onClick={alIniciarRebobinado}
+            >
+              ↺ Rewind and try a safer reply
+            </button>
+          </div>
         ) : (
           <>
             <p className={estilos.tituloOpciones}>Choose how to reply:</p>

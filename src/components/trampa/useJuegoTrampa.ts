@@ -18,7 +18,13 @@ import {
 
 export type EstadoJuego = "jugando" | "ganado" | "completado_con_alerta";
 export type EstadoPaso = "pendiente" | TipoOpcion | "rebobinado";
-export type FaseRebobinado = "ninguna" | "consecuencia" | "estatica";
+
+/** Recorded choices for a completed (or rewound) section so PanelDerecho can display a comparison. */
+export type RegistroPaso = {
+  tipoElegido: TipoOpcion;
+  opcionElegidaId: string;
+  opcionReemplazoId?: string;
+};
 
 export type Retroalimentacion = {
   tipo: "inicio" | TipoOpcion | "pista" | "rebobinado";
@@ -38,8 +44,7 @@ type RebobinadoPendiente = {
   turno: number;
 };
 
-const DURACION_CONSECUENCIA_MS = 700;
-const DURACION_ESTATICA_MS = 1050;
+const DURACION_ESTATICA_MS = 1000;
 
 const DEFAULT_INITIAL_FEEDBACK: Retroalimentacion = {
   tipo: "inicio",
@@ -70,8 +75,8 @@ function buildInitialMessages(conversacion: ConversacionTrampa): BurbujaChat[] {
 }
 
 /**
- * Picks the safer reply inserted after rewinding a risky turn:
- * - Steps 1 and 2 use `pass` so the scammer's bridge reply leads naturally into the next step.
+ * Selects the safer reply used after rewinding a risky turn:
+ * - Steps 1 and 2 use `pass` so the scammer's reply bridges naturally to the next section.
  * - Step 3 uses `jaque` so the conversation closes cleanly.
  */
 function obtenerOpcionCorregida(paso: PasoConversacion, esUltima: boolean): OpcionRespuesta {
@@ -101,8 +106,9 @@ type OpcionesHook = {
 
 /**
  * State machine for the "Spot the trap" simulation.
- * Keeps the 5 alert levels and uses a skippable diegetic rewind when a reply triggers
- * `death`, reaches `NIVEL_ESTAFADO`, or picks `fail` on the final step.
+ * Keeps the 5 alert levels, waits for manual rewind confirmation (`pendienteRebobinado`)
+ * after a risky trap trigger, runs a skippable static rewind (`rebobinando`), and stores
+ * per-section choice history (`historialPasos`) for the review accordion.
  */
 export function useJuegoTrampa({
   conversacion,
@@ -115,19 +121,20 @@ export function useJuegoTrampa({
 }: OpcionesHook) {
   const [pasoIndice, setPasoIndice] = useState(0);
   const [estadosTrampa, setEstadosTrampa] = useState<Record<string, EstadoPaso>>({});
+  const [historialPasos, setHistorialPasos] = useState<Record<string, RegistroPaso>>({});
   const [mensajes, setMensajes] = useState<BurbujaChat[]>(() =>
     buildInitialMessages(conversacion),
   );
   const [nivelEstado, setNivelEstado] = useState(nivelInicial);
   const [estadoJuego, setEstadoJuego] = useState<EstadoJuego>("jugando");
   const [escribiendo, setEscribiendo] = useState(false);
-  const [faseRebobinado, setFaseRebobinado] = useState<FaseRebobinado>("ninguna");
+  const [pendienteRebobinado, setPendienteRebobinado] = useState(false);
+  const [rebobinando, setRebobinando] = useState(false);
   const [feedback, setFeedback] = useState<Retroalimentacion>(() =>
     buildInitialFeedback(conversacion),
   );
 
   const replyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const consequenceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const rewindTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pendingRewindRef = useRef<RebobinadoPendiente | null>(null);
   const turnCounter = useRef(0);
@@ -136,10 +143,6 @@ export function useJuegoTrampa({
     if (replyTimerRef.current) {
       clearTimeout(replyTimerRef.current);
       replyTimerRef.current = null;
-    }
-    if (consequenceTimerRef.current) {
-      clearTimeout(consequenceTimerRef.current);
-      consequenceTimerRef.current = null;
     }
     if (rewindTimerRef.current) {
       clearTimeout(rewindTimerRef.current);
@@ -153,18 +156,17 @@ export function useJuegoTrampa({
   const totalTrampas = conversacion.pasos.length;
   const pasoActual = conversacion.pasos[Math.min(pasoIndice, totalTrampas - 1)];
   const terminado = estadoJuego !== "jugando";
-  const rebobinando = faseRebobinado === "estatica";
-  const pausado = faseRebobinado !== "ninguna";
+  const pausado = pendienteRebobinado || rebobinando;
 
   /**
-   * Commits the pending rewind exactly once: clears timers, strips the risky turn, inserts
-   * the safer reply and scammer response, updates PanelDerecho feedback, and advances or ends.
+   * Commits the pending rewind exactly once: consumes `pendingRewindRef`, clears timers,
+   * replaces the risky turn with the safer reply, records history, and advances or ends.
    */
   const completarRebobinado = useCallback(() => {
     const pending = pendingRewindRef.current;
     if (!pending) return;
 
-    // Consume immediately so rapid Skip/S presses or timer races cannot duplicate messages.
+    // Consume immediately so rapid Skip/S presses or timer races cannot run twice.
     pendingRewindRef.current = null;
     clearAllTimers();
     alFinalizarRebobinado?.();
@@ -179,11 +181,20 @@ export function useJuegoTrampa({
       turno,
     } = pending;
 
-    const corregida = obtenerOpcionCorregida(paso, esUltima);
+    const reemplazo = obtenerOpcionCorregida(paso, esUltima);
     const siguiente = !esUltima ? conversacion.pasos[indiceOrigen + 1] : undefined;
 
-    setFaseRebobinado("ninguna");
+    setPendienteRebobinado(false);
+    setRebobinando(false);
     setEstadosTrampa((prev) => ({ ...prev, [paso.id]: "rebobinado" }));
+    setHistorialPasos((prev) => ({
+      ...prev,
+      [paso.id]: {
+        tipoElegido: opcionElegida.tipo,
+        opcionElegidaId: opcionElegida.id,
+        opcionReemplazoId: reemplazo.id,
+      },
+    }));
 
     setMensajes((prev) => {
       const sinTurnoRiesgoso = prev.filter((m) => m.id !== idUsuario && m.id !== idEstafador);
@@ -191,19 +202,19 @@ export function useJuegoTrampa({
         {
           id: `rebobinado-sistema-${paso.id}-${turno}`,
           autor: "sistema",
-          texto: "Rewound — that reply didn't happen. Trying a safer reply.",
+          texto: "Rewound — trying a safer reply.",
         },
         {
           id: `corregida-usuario-${paso.id}-${turno}`,
           autor: "usuario",
-          texto: corregida.texto,
-          resultado: corregida.tipo,
+          texto: reemplazo.texto,
+          resultado: reemplazo.tipo,
           corregida: true,
         },
         {
           id: `corregida-estafador-${paso.id}-${turno}`,
           autor: "estafador",
-          texto: corregida.respuestaEstafador,
+          texto: reemplazo.respuestaEstafador,
         },
       ];
 
@@ -239,7 +250,7 @@ export function useJuegoTrampa({
       tipo: "rebobinado",
       titulo: `Rewound — ${paso.senal}`,
       texto: opcionElegida.comentario,
-      detalle: `${corregida.comentario} ${paso.explicacion}`,
+      detalle: `${reemplazo.comentario} ${paso.explicacion}`,
     });
   }, [
     clearAllTimers,
@@ -249,15 +260,33 @@ export function useJuegoTrampa({
     alCambiarReaccion,
   ]);
 
-  /** Skips the active static rewind immediately if one is currently playing. */
+  /** Triggered manually by the visitor to rewind the risky reply and apply a safer one. */
+  const iniciarRebobinado = useCallback(() => {
+    if (!pendienteRebobinado || !pendingRewindRef.current) return;
+    setPendienteRebobinado(false);
+
+    if (sinMovimiento) {
+      completarRebobinado();
+      return;
+    }
+
+    setRebobinando(true);
+    alIniciarRebobinado?.();
+    rewindTimerRef.current = setTimeout(() => {
+      rewindTimerRef.current = null;
+      completarRebobinado();
+    }, DURACION_ESTATICA_MS);
+  }, [pendienteRebobinado, sinMovimiento, alIniciarRebobinado, completarRebobinado]);
+
+  /** Skips the active static rewind animation immediately if one is currently playing. */
   const saltarRebobinado = useCallback(() => {
-    if (faseRebobinado !== "estatica") return;
+    if (!rebobinando) return;
     completarRebobinado();
-  }, [faseRebobinado, completarRebobinado]);
+  }, [rebobinando, completarRebobinado]);
 
   const alElegirOpcion = useCallback(
     (opcion: OpcionRespuesta) => {
-      if (!activo || estadoJuego !== "jugando" || escribiendo || faseRebobinado !== "ninguna") {
+      if (!activo || estadoJuego !== "jugando" || escribiendo || pendienteRebobinado || rebobinando) {
         return;
       }
       const turno = ++turnCounter.current;
@@ -277,7 +306,7 @@ export function useJuegoTrampa({
         }, delayMs);
       };
 
-      const startRewindSequence = (
+      const enterPendingRewind = (
         idUsuario: string,
         idEstafador: string,
         nivelConsecuencia: number,
@@ -294,14 +323,8 @@ export function useJuegoTrampa({
           turno,
         };
 
-        if (sinMovimiento) {
-          completarRebobinado();
-          return;
-        }
-
         setNivelEstado(nivelConsecuencia);
         alCambiarReaccion?.(reaccionConsecuencia, 0);
-        setFaseRebobinado("consecuencia");
         setFeedback({
           tipo: opcion.tipo,
           titulo: tituloConsecuencia,
@@ -316,34 +339,30 @@ export function useJuegoTrampa({
             texto: opcion.texto,
             resultado: opcion.tipo,
           },
-          {
-            id: idEstafador,
-            autor: "estafador",
-            texto: opcion.respuestaEstafador,
-            hora: pasoActual.hora,
-          },
         ]);
 
-        consequenceTimerRef.current = setTimeout(() => {
-          consequenceTimerRef.current = null;
-          if (!pendingRewindRef.current) return;
-          setFaseRebobinado("estatica");
-          alIniciarRebobinado?.();
-
-          rewindTimerRef.current = setTimeout(() => {
-            rewindTimerRef.current = null;
-            completarRebobinado();
-          }, DURACION_ESTATICA_MS);
-        }, DURACION_CONSECUENCIA_MS);
+        // Show the scammer's reaction first, then wait for the visitor to click Rewind.
+        scheduleReply(420, () => {
+          setMensajes((prev) => [
+            ...prev,
+            {
+              id: idEstafador,
+              autor: "estafador",
+              texto: opcion.respuestaEstafador,
+              hora: pasoActual.hora,
+            },
+          ]);
+          setPendienteRebobinado(true);
+        });
       };
 
       if (opcion.tipo === "death") {
-        startRewindSequence(
+        enterPendingRewind(
           `usuario-${pasoActual.id}-${turno}`,
           `reaccion-${pasoActual.id}-${turno}`,
           NIVEL_ESTAFADO,
           "estafado",
-          "Rewinding — let’s try a safer reply",
+          "Look at how they reacted — ready to rewind?",
         );
         return;
       }
@@ -353,14 +372,14 @@ export function useJuegoTrampa({
         const fueEstafado = nuevoNivel >= NIVEL_ESTAFADO;
 
         if (fueEstafado || esUltima) {
-          startRewindSequence(
+          enterPendingRewind(
             `usuario-${pasoActual.id}-${turno}`,
             `reaccion-${pasoActual.id}-${turno}`,
             nuevoNivel,
             fueEstafado ? "estafado" : "error",
             fueEstafado
-              ? "Rewinding — the trap was closing in"
-              : "Close call — rewinding to a safer reply",
+              ? "The trap was closing in — ready to rewind?"
+              : "Close call — ready to rewind and try a safer reply?",
           );
           return;
         }
@@ -375,6 +394,13 @@ export function useJuegoTrampa({
           },
         ]);
         setEstadosTrampa((prev) => ({ ...prev, [pasoActual.id]: opcion.tipo }));
+        setHistorialPasos((prev) => ({
+          ...prev,
+          [pasoActual.id]: {
+            tipoElegido: opcion.tipo,
+            opcionElegidaId: opcion.id,
+          },
+        }));
         setNivelEstado(nuevoNivel);
         alCambiarReaccion?.("error", 0);
         setFeedback({
@@ -414,6 +440,13 @@ export function useJuegoTrampa({
         },
       ]);
       setEstadosTrampa((prev) => ({ ...prev, [pasoActual.id]: opcion.tipo }));
+      setHistorialPasos((prev) => ({
+        ...prev,
+        [pasoActual.id]: {
+          tipoElegido: opcion.tipo,
+          opcionElegidaId: opcion.id,
+        },
+      }));
 
       if (opcion.tipo === "jaque") {
         setNivelEstado(NIVEL_SEGURO);
@@ -505,7 +538,8 @@ export function useJuegoTrampa({
       activo,
       estadoJuego,
       escribiendo,
-      faseRebobinado,
+      pendienteRebobinado,
+      rebobinando,
       pasoIndice,
       totalTrampas,
       pasoActual,
@@ -513,16 +547,14 @@ export function useJuegoTrampa({
       sinMovimiento,
       conversacion,
       alCambiarReaccion,
-      alIniciarRebobinado,
-      completarRebobinado,
     ],
   );
 
   /** Shows a calm hint for the active section without changing the alert level. */
   const pedirPista = useCallback(() => {
-    if (estadoJuego !== "jugando" || faseRebobinado !== "ninguna") return;
+    if (estadoJuego !== "jugando" || pendienteRebobinado || rebobinando) return;
     setFeedback({ tipo: "pista", titulo: "Hint", texto: pasoActual.pista });
-  }, [estadoJuego, faseRebobinado, pasoActual.pista]);
+  }, [estadoJuego, pendienteRebobinado, rebobinando, pasoActual.pista]);
 
   /** Resets the conversation back to Caution without replaying the 3D intro. */
   const reiniciarJuego = useCallback(() => {
@@ -531,11 +563,13 @@ export function useJuegoTrampa({
     alFinalizarRebobinado?.();
     setPasoIndice(0);
     setEstadosTrampa({});
+    setHistorialPasos({});
     setMensajes(buildInitialMessages(conversacion));
     setNivelEstado(NIVEL_INICIAL);
     setEstadoJuego("jugando");
     setEscribiendo(false);
-    setFaseRebobinado("ninguna");
+    setPendienteRebobinado(false);
+    setRebobinando(false);
     setFeedback(buildInitialFeedback(conversacion));
   }, [clearAllTimers, alFinalizarRebobinado, conversacion]);
 
@@ -543,18 +577,20 @@ export function useJuegoTrampa({
     pasoIndice,
     pasoActual,
     estadosTrampa,
+    historialPasos,
     mensajes,
     nivelEstado,
     setNivelEstado,
     alertaActual,
     estadoJuego,
     escribiendo,
-    faseRebobinado,
+    pendienteRebobinado,
     rebobinando,
     pausado,
     terminado,
     feedback,
     alElegirOpcion,
+    iniciarRebobinado,
     saltarRebobinado,
     pedirPista,
     reiniciarJuego,
