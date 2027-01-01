@@ -8,7 +8,7 @@ import { clone } from "three/examples/jsm/utils/SkeletonUtils.js";
 import { GUION_ESTATICA, tramoTrampa } from "./camaraTrampa";
 import type { ConEscenaTrampa } from "./estadoTrampa";
 
-/** Shared optimized café scene reused from The Snake. */
+/** Shared optimized café scene reused from The Snake, now including the rigged worker skeleton. */
 const MODELO_CAFETERIA = "/modelos/coffe_shop.glb";
 
 /**
@@ -17,24 +17,9 @@ const MODELO_CAFETERIA = "/modelos/coffe_shop.glb";
  */
 const DESPLAZAMIENTO_OBRERO: [number, number, number] = [-11.72, -2.18, 4.15];
 const GIRO_OBRERO_Y = 0.346;
-/** Worker waist pivot in `coffe_shop.glb` local coordinates for natural breathing/leaning. */
-const PIVOTE_OBRERO_LOCAL: [number, number, number] = [11.72, 1.18, -4.15];
 
-/** Material names belonging to the worker and cushion so they can be grouped, animated, and hidden on zoom. */
-const MATERIALES_OBRERO = new Set([
-  "Worker_Yellow",
-  "Skin.007",
-  "Moustache",
-  "Black.015",
-  "Grey.007",
-  "Brown2.003",
-  "Brown.007",
-  "Worker_Vest",
-  "LightBrown.001",
-  "Eyebrows.002",
-  "Eye.002",
-  "lambert8SG",
-]);
+/** Subtle typing cadence inspired by `portada/Estafador.tsx`, applied only during `calma`. */
+const TECLEO = { rapidez: 11.5, fuerza: 0.065 };
 
 /** 3D virus warning icons floating over the laptop during the initial alert. */
 const ALERTAS_VIRUS_CONFIG = [
@@ -107,101 +92,12 @@ function crearGeometriaTrianguloAlerta(): THREE.ExtrudeGeometry {
   return geo;
 }
 
-/**
- * Rotates the worker's two separated bare-arm vertex islands inside `Skin.007` downward and
- * slightly inward around their sleeve sockets so they rest naturally toward the laptop/table
- * instead of sticking horizontally into mid-air. Does not modify `coffe_shop.glb`.
- */
-function reposarBrazosObrero(mallaSkin: THREE.Mesh): THREE.BufferGeometry {
-  const geo = mallaSkin.geometry.clone();
-  const pos = geo.getAttribute("position");
-  const norm = geo.getAttribute("normal");
-  if (!pos) return geo;
-
-  const matMundo = new THREE.Matrix4()
-    .makeRotationY(GIRO_OBRERO_Y)
-    .multiply(new THREE.Matrix4().makeTranslation(...DESPLAZAMIENTO_OBRERO));
-  const matInv = matMundo.clone().invert();
-  const rotMundo = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), GIRO_OBRERO_Y);
-  const rotInv = rotMundo.clone().invert();
-
-  const pivoteIzq = new THREE.Vector3(0.44, 0.02, 0.05);
-  const pivoteDer = new THREE.Vector3(-0.49, -0.02, 0.05);
-  const giroIzq = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.42, 0.2, 0.05, "YXZ"));
-  const giroDer = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.4, -0.18, -0.05, "YXZ"));
-
-  const p = new THREE.Vector3();
-  const n = new THREE.Vector3();
-
-  for (let i = 0; i < pos.count; i += 1) {
-    p.fromBufferAttribute(pos, i).applyMatrix4(matMundo);
-
-    let pivote: THREE.Vector3 | null = null;
-    let giro: THREE.Quaternion | null = null;
-    if (p.x > 0.28) {
-      pivote = pivoteIzq;
-      giro = giroIzq;
-    } else if (p.x < -0.32) {
-      pivote = pivoteDer;
-      giro = giroDer;
-    }
-
-    if (!pivote || !giro) continue;
-
-    p.sub(pivote).applyQuaternion(giro).add(pivote).applyMatrix4(matInv);
-    pos.setXYZ(i, p.x, p.y, p.z);
-
-    if (norm) {
-      n.fromBufferAttribute(norm, i)
-        .applyQuaternion(rotMundo)
-        .applyQuaternion(giro)
-        .applyQuaternion(rotInv)
-        .normalize();
-      norm.setXYZ(i, n.x, n.y, n.z);
-    }
-  }
-
-  pos.needsUpdate = true;
-  if (norm) norm.needsUpdate = true;
-  geo.computeBoundingSphere();
-  mallaSkin.geometry = geo;
-  return geo;
-}
-
-/**
- * Clones `coffe_shop.glb` with matte materials, reposes the worker's arms at runtime,
- * and groups the worker meshes around his waist pivot so he can breathe and react smoothly.
- */
-function clonarCafeteriaParaRata(original: THREE.Object3D) {
+/** Clones `coffe_shop.glb` with consistent matte materials while keeping both skeletons intact. */
+function clonarCafeteriaMate(original: THREE.Object3D) {
   const copia = clone(original);
-  const pivoteObrero = new THREE.Group();
-  pivoteObrero.name = "obreroCafeteria";
-  pivoteObrero.position.set(...PIVOTE_OBRERO_LOCAL);
-
-  const offsetObrero = new THREE.Group();
-  offsetObrero.position.set(
-    -PIVOTE_OBRERO_LOCAL[0],
-    -PIVOTE_OBRERO_LOCAL[1],
-    -PIVOTE_OBRERO_LOCAL[2],
-  );
-  pivoteObrero.add(offsetObrero);
-
-  const mallasObrero: THREE.Mesh[] = [];
-  const geometriasClonadas: THREE.BufferGeometry[] = [];
-
   copia.traverse((objeto) => {
     if (!(objeto instanceof THREE.Mesh)) return;
     objeto.frustumCulled = false;
-
-    const matOriginal = Array.isArray(objeto.material) ? objeto.material[0] : objeto.material;
-    const nombreMat = matOriginal?.name ?? "";
-    if (nombreMat && MATERIALES_OBRERO.has(nombreMat)) {
-      mallasObrero.push(objeto);
-      if (nombreMat === "Skin.007") {
-        geometriasClonadas.push(reposarBrazosObrero(objeto));
-      }
-    }
-
     const mat = Array.isArray(objeto.material)
       ? objeto.material.map((m) => m.clone())
       : objeto.material.clone();
@@ -212,24 +108,17 @@ function clonarCafeteriaParaRata(original: THREE.Object3D) {
     });
     objeto.material = mat;
   });
-
-  const padreObrero = mallasObrero[0]?.parent;
-  if (padreObrero) {
-    padreObrero.add(pivoteObrero);
-    for (const malla of mallasObrero) {
-      offsetObrero.add(malla);
-    }
-  }
-
-  return { copia, pivoteObrero, geometriasClonadas };
+  return copia;
 }
 
 /**
  * 3D café scene (`coffe_shop.glb`) adapted for The Rat:
- * - Reposes the worker's arms toward the table/laptop and animates subtle breathing and reactions.
+ * - Poses and animates the rigged `obreroCafeteria` skeleton (`obreroTorso`, `obreroCabeza`,
+ *   arms, and forearms) with relaxed posture, light typing during `calma`, and a subtle surprise
+ *   reaction on alert.
  * - Replaces blocky furniture with rounded beveled cushions, tabletop, mug/saucer, wireless mouse,
- *   and soft contact shadows so every prop feels grounded.
- * - Hides the worker and armchair on final zoom so the laptop screen stays unobstructed.
+ *   and soft contact shadows.
+ * - Hides `obreroCafeteria`, `cojinObrero`, and `grupoSillon` when zooming into the laptop.
  */
 export default function ModeloCafeteriaRata({ escena }: ConEscenaTrampa) {
   const { scene } = useGLTF(MODELO_CAFETERIA, false);
@@ -237,8 +126,11 @@ export default function ModeloCafeteriaRata({ escena }: ConEscenaTrampa) {
   const grupoSillon = useRef<THREE.Group>(null);
   const grupoAlertas = useRef<THREE.Group>(null);
   const refsAlertas = useRef<(THREE.Group | null)[]>([]);
-  const obreroRef = useRef<THREE.Group | null>(null);
-  const inclinacionObrero = useRef(0);
+  const obreroRef = useRef<THREE.Object3D | null>(null);
+  const cojinRef = useRef<THREE.Object3D | null>(null);
+  const giro = useRef(new THREE.Quaternion());
+  const euler = useRef(new THREE.Euler());
+  const mezclaSorpresa = useRef(0);
   const progresoAlertas = useRef(0);
 
   const geometrias = useMemo(
@@ -256,22 +148,39 @@ export default function ModeloCafeteriaRata({ escena }: ConEscenaTrampa) {
     [],
   );
 
-  const datosEscena = useMemo(() => clonarCafeteriaParaRata(scene), [scene]);
+  const rig = useMemo(() => {
+    const escenaClonada = clonarCafeteriaMate(scene);
+    const buscar = (nombre: string) => {
+      const objeto = escenaClonada.getObjectByName(nombre);
+      return objeto ? { objeto, base: objeto.quaternion.clone() } : null;
+    };
+
+    return {
+      escenaClonada,
+      torso: buscar("obreroTorso"),
+      cabeza: buscar("obreroCabeza"),
+      brazoL: buscar("obreroBrazoL"),
+      antebrazoL: buscar("obreroAntebrazoL"),
+      brazoR: buscar("obreroBrazoR"),
+      antebrazoR: buscar("obreroAntebrazoR"),
+    };
+  }, [scene]);
 
   useEffect(() => {
-    obreroRef.current = datosEscena.pivoteObrero;
+    obreroRef.current = rig.escenaClonada.getObjectByName("obreroCafeteria") ?? null;
+    cojinRef.current = rig.escenaClonada.getObjectByName("cojinObrero") ?? null;
 
     return () => {
       obreroRef.current = null;
+      cojinRef.current = null;
       Object.values(geometrias).forEach((g) => g.dispose());
-      datosEscena.geometriasClonadas.forEach((g) => g.dispose());
-      datosEscena.copia.traverse((objeto) => {
+      rig.escenaClonada.traverse((objeto) => {
         if (!(objeto instanceof THREE.Mesh)) return;
         const lista = Array.isArray(objeto.material) ? objeto.material : [objeto.material];
         lista.forEach((m) => m.dispose());
       });
     };
-  }, [datosEscena, geometrias]);
+  }, [rig, geometrias]);
 
   useFrame(({ clock }, delta) => {
     const { sinMovimiento, estaticaAvance, camaraAvance, fase, reaccion, alertaPulso } =
@@ -280,38 +189,83 @@ export default function ModeloCafeteriaRata({ escena }: ConEscenaTrampa) {
     if (grupo.current) grupo.current.visible = visible;
     if (!visible) return;
 
-    const obrero = obreroRef.current;
     const mostrarObrero = camaraAvance < 1.32;
-    if (obrero && obrero.visible !== mostrarObrero) {
-      obrero.visible = mostrarObrero;
+    if (obreroRef.current && obreroRef.current.visible !== mostrarObrero) {
+      obreroRef.current.visible = mostrarObrero;
+    }
+    if (cojinRef.current && cojinRef.current.visible !== mostrarObrero) {
+      cojinRef.current.visible = mostrarObrero;
     }
     if (grupoSillon.current && grupoSillon.current.visible !== mostrarObrero) {
       grupoSillon.current.visible = mostrarObrero;
     }
 
     const t = sinMovimiento ? 0 : clock.elapsedTime;
+    const sorprendido =
+      fase === "alerta" ||
+      fase === "viajeHombro" ||
+      fase === "hombro" ||
+      reaccion === "estafado" ||
+      reaccion === "error";
+    const metaSorpresa = sorprendido ? 1 : 0;
+    mezclaSorpresa.current = sinMovimiento
+      ? metaSorpresa
+      : THREE.MathUtils.damp(mezclaSorpresa.current, metaSorpresa, 5.2, delta);
 
-    // Subtle breathing, forward lean toward the laptop, and calm recoil on alert.
-    if (obrero && mostrarObrero) {
-      const sobresalto = sinMovimiento ? 0 : alertaPulso * 0.055;
-      const metaInclinacion =
-        reaccion === "estafado" || reaccion === "error"
-          ? 0.045
-          : fase === "alerta" || fase === "viajeHombro" || fase === "hombro"
-            ? -0.045 + sobresalto
-            : -0.02;
-      inclinacionObrero.current = sinMovimiento
-        ? metaInclinacion
-        : THREE.MathUtils.damp(inclinacionObrero.current, metaInclinacion, 4.5, delta);
+    const s = mezclaSorpresa.current;
+    const sobresalto = sinMovimiento ? 0 : alertaPulso * 0.06;
+    const respiracion = sinMovimiento ? 0 : Math.sin(t * 1.45) * 0.012;
+    const tecleando = !sinMovimiento && fase === "calma";
 
-      const respiracion = sinMovimiento ? 0 : Math.sin(t * 1.6) * 0.008;
-      const vaivenY = sinMovimiento ? 0 : Math.sin(t * 0.72) * 0.015;
-      obrero.position.set(
-        PIVOTE_OBRERO_LOCAL[0],
-        PIVOTE_OBRERO_LOCAL[1] + respiracion,
-        PIVOTE_OBRERO_LOCAL[2],
-      );
-      obrero.rotation.set(inclinacionObrero.current + respiracion * 1.4, vaivenY, 0);
+    // Relaxed forward lean while typing; straightens and pulls back slightly on alert.
+    if (rig.torso) {
+      const inclX = THREE.MathUtils.lerp(-0.075, 0.035, s) + sobresalto + respiracion;
+      euler.current.set(inclX, 0, 0, "YXZ");
+      rig.torso.objeto.quaternion
+        .copy(rig.torso.base)
+        .multiply(giro.current.setFromEuler(euler.current));
+    }
+
+    // Head looks gently down at the laptop screen, then lifts directly toward the pop-up warning.
+    if (rig.cabeza) {
+      const cabeceo = THREE.MathUtils.lerp(-0.16, -0.05, s) + (sinMovimiento ? 0 : Math.sin(t * 0.9) * 0.02);
+      const giroMirada = sinMovimiento ? 0 : Math.sin(t * 0.55) * 0.035 * (1 - s * 0.65);
+      euler.current.set(cabeceo, giroMirada, 0, "YXZ");
+      rig.cabeza.objeto.quaternion
+        .copy(rig.cabeza.base)
+        .multiply(giro.current.setFromEuler(euler.current));
+    }
+
+    // Natural dropped shoulders and inward-angled forearms resting near keyboard and wireless mouse.
+    const golpeIzq = tecleando ? Math.max(0, Math.sin(t * TECLEO.rapidez)) * TECLEO.fuerza : 0;
+    const golpeDer = tecleando
+      ? Math.max(0, Math.sin(t * (TECLEO.rapidez + 2.1) + 1.9)) * TECLEO.fuerza
+      : 0;
+    const levantaManos = s * 0.11 + sobresalto * 0.9;
+
+    if (rig.brazoL) {
+      euler.current.set(-0.44 + s * 0.05, 0.18, -0.06, "YXZ");
+      rig.brazoL.objeto.quaternion
+        .copy(rig.brazoL.base)
+        .multiply(giro.current.setFromEuler(euler.current));
+    }
+    if (rig.antebrazoL) {
+      euler.current.set(-0.14 + levantaManos + golpeIzq, 0.44 - s * 0.06, 0, "YXZ");
+      rig.antebrazoL.objeto.quaternion
+        .copy(rig.antebrazoL.base)
+        .multiply(giro.current.setFromEuler(euler.current));
+    }
+    if (rig.brazoR) {
+      euler.current.set(-0.4 + s * 0.05, -0.16, 0.06, "YXZ");
+      rig.brazoR.objeto.quaternion
+        .copy(rig.brazoR.base)
+        .multiply(giro.current.setFromEuler(euler.current));
+    }
+    if (rig.antebrazoR) {
+      euler.current.set(-0.12 + levantaManos + golpeDer, -0.36 + s * 0.06, 0, "YXZ");
+      rig.antebrazoR.objeto.quaternion
+        .copy(rig.antebrazoR.base)
+        .multiply(giro.current.setFromEuler(euler.current));
     }
 
     const alertasActivas =
@@ -351,7 +305,7 @@ export default function ModeloCafeteriaRata({ escena }: ConEscenaTrampa) {
     <group ref={grupo}>
       {/* Original café aligned to the worker facing -Z */}
       <group rotation-y={GIRO_OBRERO_Y}>
-        <primitive object={datosEscena.copia} position={DESPLAZAMIENTO_OBRERO} />
+        <primitive object={rig.escenaClonada} position={DESPLAZAMIENTO_OBRERO} />
       </group>
 
       {/* Rounded low-poly blue armchair with contoured cushions, tilted backrest, and contact shadow */}

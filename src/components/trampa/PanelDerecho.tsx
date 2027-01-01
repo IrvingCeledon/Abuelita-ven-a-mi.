@@ -87,7 +87,6 @@ export default function PanelDerecho({
     <div
       ref={refAncla}
       className={estilos.panel}
-      data-trampa-scroll="true"
       data-tono={alertaActual.tono}
       data-alerta={alertaActual.id}
       data-visible={visible}

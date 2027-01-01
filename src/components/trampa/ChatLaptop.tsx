@@ -129,7 +129,7 @@ export default function ChatLaptop({
       </header>
 
       {/* Thread history starts with the original forum post card so it scrolls naturally with the chat. */}
-      <div ref={hiloRef} className={estilos.laptopHilo} data-trampa-scroll="true">
+      <div ref={hiloRef} className={estilos.laptopHilo}>
         {contextoForo && (
           <div className={estilos.contextoForo}>
             <span className={estilos.contextoAlerta}>{contextoForo.alerta}</span>
@@ -189,7 +189,6 @@ export default function ChatLaptop({
       {/* Bandeja de las 4 opciones de respuesta */}
       <div
         className={estilos.laptopBandeja}
-        data-trampa-scroll="true"
         data-visible={mostrarOpciones}
         inert={!mostrarOpciones}
       >
