@@ -219,14 +219,8 @@ export default function Telefono3D({ escena, animal, vistaPrevia, capasPantalla 
   }, [modelo, texturaPrevia]);
 
   useFrame(({ clock, camera, size }) => {
-    const {
-      sinMovimiento,
-      nivelActual,
-      alertaPulso,
-      estaticaAvance,
-      camaraAvance,
-      fase,
-    } = escena.current;
+    const { sinMovimiento, nivelActual, alertaPulso, estaticaAvance, camaraAvance, fase } =
+      escena.current;
     const visible = sinMovimiento || estaticaAvance >= GUION_ESTATICA.cambioEscena;
     if (grupo.current) grupo.current.visible = visible;
 

@@ -122,9 +122,7 @@ export function useJuegoTrampa({
   const [pasoIndice, setPasoIndice] = useState(0);
   const [estadosTrampa, setEstadosTrampa] = useState<Record<string, EstadoPaso>>({});
   const [historialPasos, setHistorialPasos] = useState<Record<string, RegistroPaso>>({});
-  const [mensajes, setMensajes] = useState<BurbujaChat[]>(() =>
-    buildInitialMessages(conversacion),
-  );
+  const [mensajes, setMensajes] = useState<BurbujaChat[]>(() => buildInitialMessages(conversacion));
   const [nivelEstado, setNivelEstado] = useState(nivelInicial);
   const [estadoJuego, setEstadoJuego] = useState<EstadoJuego>("jugando");
   const [escribiendo, setEscribiendo] = useState(false);
@@ -286,7 +284,13 @@ export function useJuegoTrampa({
 
   const alElegirOpcion = useCallback(
     (opcion: OpcionRespuesta) => {
-      if (!activo || estadoJuego !== "jugando" || escribiendo || pendienteRebobinado || rebobinando) {
+      if (
+        !activo ||
+        estadoJuego !== "jugando" ||
+        escribiendo ||
+        pendienteRebobinado ||
+        rebobinando
+      ) {
         return;
       }
       const turno = ++turnCounter.current;

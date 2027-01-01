@@ -159,7 +159,8 @@ export const CONVERSACIONES: Partial<Record<AnimalId, ConversacionTrampa>> = {
         senal: "Money in a rush",
         explicacion:
           "A tight countdown crowds out clear thinking so you pay before checking with anyone.",
-        pista: "Look at the 15-minute deadline. Why does a tow truck demand instant cash over text?",
+        pista:
+          "Look at the 15-minute deadline. Why does a tow truck demand instant cash over text?",
         opciones: [
           {
             id: "frenar-prisa",
@@ -512,8 +513,7 @@ export const CONVERSACIONES: Partial<Record<AnimalId, ConversacionTrampa>> = {
             id: "instalar-y-enviar-codigo",
             texto: "Installed QuickFix, code is 482-917-305. Go for it.",
             tipo: "death",
-            respuestaEstafador:
-              "I'm in! Hands off the mouse while I open your browser and files.",
+            respuestaEstafador: "I'm in! Hands off the mouse while I open your browser and files.",
             comentario:
               "Sharing that 9-digit code hands over full control of your screen, files, and saved bank logins.",
           },
@@ -558,8 +558,7 @@ export const CONVERSACIONES: Partial<Record<AnimalId, ConversacionTrampa>> = {
             id: "preguntar-costo-limpiador",
             texto: "Wait, is it actually free or how much? I need my work files.",
             tipo: "fail",
-            respuestaEstafador:
-              "Just $29.99 on your card and I'll unlock everything right now.",
+            respuestaEstafador: "Just $29.99 on your card and I'll unlock everything right now.",
             comentario:
               "Asking about price tells them the lock threat worked and invites a fake cleanup charge.",
           },

@@ -152,10 +152,7 @@ export default function ModeloCafeteriaRata({ escena }: ConEscenaTrampa) {
     [],
   );
 
-  const escenaCafeteria = useMemo(
-    () => clonarEscenaMate(escenaCafeOriginal),
-    [escenaCafeOriginal],
-  );
+  const escenaCafeteria = useMemo(() => clonarEscenaMate(escenaCafeOriginal), [escenaCafeOriginal]);
 
   const rig = useMemo(() => {
     const escenaObrero = clonarEscenaMate(escenaObreroOriginal);
@@ -239,9 +236,7 @@ export default function ModeloCafeteriaRata({ escena }: ConEscenaTrampa) {
       if (!hueso) return;
       // Three.js ZXY matches Blender YXZ (Y pronation first, X pitch, Z inward swing).
       euler.current.set(rx, ry, rz, "ZXY");
-      hueso.objeto.quaternion
-        .copy(hueso.base)
-        .multiply(giro.current.setFromEuler(euler.current));
+      hueso.objeto.quaternion.copy(hueso.base).multiply(giro.current.setFromEuler(euler.current));
     };
 
     // Gentle forward lean while typing; straightens slightly on alert.

@@ -1789,16 +1789,24 @@
 
 @keyframes estaticaPlana {
   0% {
-    background-position: 0 0, 0 0;
+    background-position:
+      0 0,
+      0 0;
   }
   33% {
-    background-position: 0 3px, 4px 0;
+    background-position:
+      0 3px,
+      4px 0;
   }
   66% {
-    background-position: 0 1px, -3px 0;
+    background-position:
+      0 1px,
+      -3px 0;
   }
   100% {
-    background-position: 0 0, 0 0;
+    background-position:
+      0 0,
+      0 0;
   }
 }
 

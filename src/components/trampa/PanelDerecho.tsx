@@ -4,12 +4,7 @@ import { useState } from "react";
 import Boton from "@/components/base/Boton";
 import type { ConversacionTrampa, TipoOpcion } from "@/datos/mensajes";
 import type { InfoEstadoAlerta } from "./estadoTrampa";
-import type {
-  EstadoJuego,
-  EstadoPaso,
-  RegistroPaso,
-  Retroalimentacion,
-} from "./useJuegoTrampa";
+import type { EstadoJuego, EstadoPaso, RegistroPaso, Retroalimentacion } from "./useJuegoTrampa";
 import estilos from "./trampa.module.css";
 
 const ROLE_LABELS: Record<TipoOpcion, string> = {
