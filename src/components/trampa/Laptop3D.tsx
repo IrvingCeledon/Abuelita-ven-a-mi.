@@ -14,19 +14,19 @@ import {
 import type { VistaPreviaTelefono } from "./Telefono3D";
 
 /**
- * Medidas de la pantalla de la laptop:
- * - Ventana interactiva HTML: `600 × 460 px` proyectados sobre `0.56 × 0.429` u3D dentro del bisel.
- * - Apoyada sobre la mesa de madera (`y = -0.62`), mirando hacia el constructor (`+Z`).
+ * Interactive laptop screen metrics:
+ * - HTML viewport: `640 x 540 px` projected onto `0.58 x 0.489` world units inside the bezel.
+ * - Rests flush on the wooden table (`y = -0.62`), facing the worker (`+Z`).
  */
-const ANCHO_PX = 600;
-const ALTO_PX = 460;
-const PIXELES_POR_UNIDAD = ANCHO_PX / 0.56;
-const PANTALLA_ANCHO = ANCHO_PX / PIXELES_POR_UNIDAD;
+const ANCHO_PX = 640;
+const ALTO_PX = 540;
+const PANTALLA_ANCHO = 0.58;
+const PIXELES_POR_UNIDAD = ANCHO_PX / PANTALLA_ANCHO;
 const PANTALLA_ALTO = ALTO_PX / PIXELES_POR_UNIDAD;
 
-/** Posición base de la laptop sobre la mesa frente al constructor. */
+/** Base placement of the laptop on the wooden café table. */
 export const POSICION_LAPTOP_RATA: [number, number, number] = [-0.04, -0.62, -1.36];
-/** Inclinación natural de la tapa abierta (~103°), apuntando al rostro del constructor y a la cámara final. */
+/** Natural open-lid angle (~103°), facing the worker and final camera stop perpendicularly. */
 const INCLINACION_TAPA = -0.22;
 
 const COLOR_LUZ_CALMA = new THREE.Color("#DCEEFF");
@@ -35,9 +35,43 @@ const COLOR_LUZ_PELIGRO = new THREE.Color("#D9533B");
 
 const MULT_OBJETO = crearMultiplicadorObjeto(PIXELES_POR_UNIDAD);
 
+/** Builds a centered rounded plate extruded along Z for sleek laptop deck and lid shells. */
+function crearPlacaRedondeada(
+  ancho: number,
+  alto: number,
+  grosor: number,
+  radio: number,
+  bisel: number,
+): THREE.ExtrudeGeometry {
+  const hw = ancho / 2;
+  const hh = alto / 2;
+  const r = Math.min(radio, hw * 0.45, hh * 0.45);
+  const shape = new THREE.Shape();
+  shape.moveTo(-hw + r, -hh);
+  shape.lineTo(hw - r, -hh);
+  shape.quadraticCurveTo(hw, -hh, hw, -hh + r);
+  shape.lineTo(hw, hh - r);
+  shape.quadraticCurveTo(hw, hh, hw - r, hh);
+  shape.lineTo(-hw + r, hh);
+  shape.quadraticCurveTo(-hw, hh, -hw, hh - r);
+  shape.lineTo(-hw, -hh + r);
+  shape.quadraticCurveTo(-hw, -hh, -hw + r, -hh);
+
+  const geo = new THREE.ExtrudeGeometry(shape, {
+    depth: grosor,
+    bevelEnabled: true,
+    bevelThickness: bisel,
+    bevelSize: bisel,
+    bevelSegments: 2,
+    curveSegments: 8,
+  });
+  geo.center();
+  return geo;
+}
+
 /**
- * Dibuja la vista previa WebGL en la pantalla de la laptop (navegador con el foro + pop-up falso de virus)
- * visible durante los planos de la cafetería antes de activar la pantalla HTML interactiva.
+ * Draws the WebGL preview texture (`640 x 540`) shown on the laptop screen during camera
+ * approach before the interactive CSS3D `ChatLaptop` fades in.
  */
 function crearTexturaVistaPreviaLaptop(vista: VistaPreviaTelefono): THREE.CanvasTexture | null {
   if (typeof document === "undefined") return null;
@@ -47,79 +81,78 @@ function crearTexturaVistaPreviaLaptop(vista: VistaPreviaTelefono): THREE.Canvas
   const ctx = lienzo.getContext("2d");
   if (!ctx) return null;
 
-  // Fondo del navegador
   ctx.fillStyle = "#14181F";
   ctx.fillRect(0, 0, ANCHO_PX, ALTO_PX);
 
-  // Barra superior del navegador
+  // Browser chrome bar
   ctx.fillStyle = "#1E2530";
-  ctx.fillRect(0, 0, ANCHO_PX, 46);
+  ctx.fillRect(0, 0, ANCHO_PX, 48);
   const coloresPuntos = ["#F24464", "#F29B38", "#7BBA92"];
   coloresPuntos.forEach((c, idx) => {
     ctx.fillStyle = c;
     ctx.beginPath();
-    ctx.arc(22 + idx * 18, 23, 5.5, 0, Math.PI * 2);
+    ctx.arc(24 + idx * 18, 24, 5.5, 0, Math.PI * 2);
     ctx.fill();
   });
 
   ctx.fillStyle = "#11161D";
-  ctx.fillRect(88, 10, 420, 26);
+  ctx.fillRect(92, 11, 460, 26);
   ctx.fillStyle = "rgba(251,243,230,0.75)";
-  ctx.font = "600 13px sans-serif";
-  ctx.fillText("deals-forum.example.com/streaming-promo", 102, 27);
+  ctx.font = "600 13.5px sans-serif";
+  ctx.fillText("deals-forum.example.com/streaming-promo", 106, 28);
 
-  // Pop-up llamativo de aviso falso de virus en la parte superior
+  // Fake virus warning card at top of the thread
   ctx.fillStyle = "#5C141E";
-  ctx.fillRect(20, 62, 560, 86);
+  ctx.fillRect(22, 68, 596, 92);
   ctx.strokeStyle = "#F24464";
   ctx.lineWidth = 3;
-  ctx.strokeRect(20, 62, 560, 86);
+  ctx.strokeRect(22, 68, 596, 92);
 
   ctx.fillStyle = "#F24464";
-  ctx.font = "900 22px sans-serif";
-  ctx.fillText("⚠ VIRUS ALERT! 3 CRITICAL THREATS", 38, 96);
+  ctx.font = "900 23px sans-serif";
+  ctx.fillText("⚠ VIRUS ALERT! 3 CRITICAL THREATS", 42, 104);
   ctx.fillStyle = "#FBF3E6";
-  ctx.font = "600 15px sans-serif";
-  ctx.fillText("Your laptop files & banking passwords may be exposed!", 38, 126);
+  ctx.font = "600 16px sans-serif";
+  ctx.fillText("Your laptop files & banking passwords may be exposed!", 42, 136);
 
-  // Hilo del foro con el mensaje del supuesto ayudante
+  // Forum helper reply card
   ctx.fillStyle = "#1D2430";
-  ctx.fillRect(20, 166, 560, 224);
+  ctx.fillRect(22, 180, 596, 280);
 
   ctx.fillStyle = vista.colorAcento;
   ctx.beginPath();
-  ctx.arc(54, 202, 18, 0, Math.PI * 2);
+  ctx.arc(58, 218, 19, 0, Math.PI * 2);
   ctx.fill();
   ctx.fillStyle = "#0F0C0A";
-  ctx.font = "800 18px sans-serif";
+  ctx.font = "800 19px sans-serif";
   ctx.textAlign = "center";
-  ctx.fillText(vista.avatar, 54, 209);
+  ctx.fillText(vista.avatar, 58, 225);
   ctx.textAlign = "left";
 
   ctx.fillStyle = "#FBF3E6";
-  ctx.font = "700 17px sans-serif";
-  ctx.fillText(vista.contacto, 84, 198);
+  ctx.font = "700 18px sans-serif";
+  ctx.fillText(vista.contacto, 90, 214);
   ctx.fillStyle = "rgba(251,243,230,0.62)";
-  ctx.font = "500 13px sans-serif";
-  ctx.fillText(vista.subtitulo, 84, 218);
+  ctx.font = "500 14px sans-serif";
+  ctx.fillText(vista.subtitulo, 90, 236);
 
   ctx.fillStyle = "#283242";
-  ctx.fillRect(38, 238, 524, 130);
+  ctx.fillRect(40, 258, 560, 178);
   ctx.fillStyle = "#FBF3E6";
-  ctx.font = "500 16px sans-serif";
-  const lineas = partirLineas(ctx, vista.primerMensaje, 488, 3);
+  ctx.font = "500 17px sans-serif";
+  const lineas = partirLineas(ctx, vista.primerMensaje, 520, 4);
   lineas.forEach((linea, idx) => {
-    ctx.fillText(linea, 54, 272 + idx * 28);
+    ctx.fillText(linea, 58, 294 + idx * 32);
   });
 
-  // Barra inferior del foro
+  // Bottom reply bar
   ctx.fillStyle = "#1B222C";
-  ctx.fillRect(0, 408, ANCHO_PX, 52);
+  ctx.fillRect(0, 482, ANCHO_PX, 58);
   ctx.fillStyle = "#263040";
-  ctx.fillRect(20, 418, 560, 32);
+  ctx.fillRect(22, 494, 596, 34);
   ctx.fillStyle = "rgba(251,243,230,0.45)";
-  ctx.font = "500 14px sans-serif";
-  ctx.fillText("Write a reply in the thread…", 34, 439);
+  ctx.font = "500 15px sans-serif";
+  ctx.fillText("Write a reply in the thread…", 38, 516);
 
   const textura = new THREE.CanvasTexture(lienzo);
   textura.colorSpace = THREE.SRGBColorSpace;
@@ -131,10 +164,22 @@ type Props = ConEscenaTrampa & {
   capasPantalla: RefObject<CapasPantalla>;
 };
 
+/** Keyboard row layout for a believable aluminum laptop deck. */
+const FILAS_TECLADO: readonly { z: number; ancho: number; fondo: number; x?: number }[] = [
+  { z: -0.108, ancho: 0.54, fondo: 0.015 },
+  { z: -0.078, ancho: 0.54, fondo: 0.023 },
+  { z: -0.046, ancho: 0.54, fondo: 0.023 },
+  { z: -0.014, ancho: 0.54, fondo: 0.023 },
+  { z: 0.018, ancho: 0.54, fondo: 0.023 },
+  { z: 0.05, ancho: 0.22, fondo: 0.022, x: 0 },
+  { z: 0.05, ancho: 0.135, fondo: 0.022, x: -0.202 },
+  { z: 0.05, ancho: 0.135, fondo: 0.022, x: 0.202 },
+];
+
 /**
- * Laptop 3D apoyada sobre la mesa frente al constructor en el escenario de La Rata.
- * Muestra el aviso de virus y el hilo del foro como textura WebGL en el acercamiento,
- * y proyecta encima `ChatLaptop` interactivo cuando la cámara completa el zoom.
+ * 3D laptop resting on the café table in The Rat scenario.
+ * Renders the WebGL preview texture during camera approach and projects the interactive
+ * `ChatLaptop` overlay onto the exact screen plane once zoomed in.
  */
 export default function Laptop3D({ escena, vistaPrevia, capasPantalla }: Props) {
   const grupo = useRef<THREE.Group>(null);
@@ -143,6 +188,14 @@ export default function Laptop3D({ escena, vistaPrevia, capasPantalla }: Props) 
   const aroAlerta = useRef<THREE.Mesh>(null);
   const matAro = useRef<THREE.MeshBasicMaterial>(null);
   const colorLuz = useRef(new THREE.Color());
+
+  const geometrias = useMemo(
+    () => ({
+      base: crearPlacaRedondeada(0.64, 0.43, 0.016, 0.024, 0.005),
+      tapa: crearPlacaRedondeada(0.64, 0.542, 0.01, 0.02, 0.004),
+    }),
+    [],
+  );
 
   const { contacto, subtitulo, avatar, colorAcento, primerMensaje, hora } = vistaPrevia;
   const texturaPrevia = useMemo(
@@ -161,18 +214,14 @@ export default function Laptop3D({ escena, vistaPrevia, capasPantalla }: Props) 
   useEffect(() => {
     return () => {
       texturaPrevia?.dispose();
+      geometrias.base.dispose();
+      geometrias.tapa.dispose();
     };
-  }, [texturaPrevia]);
+  }, [texturaPrevia, geometrias]);
 
   useFrame(({ clock, camera, size }) => {
-    const {
-      sinMovimiento,
-      nivelActual,
-      alertaPulso,
-      estaticaAvance,
-      camaraAvance,
-      fase,
-    } = escena.current;
+    const { sinMovimiento, nivelActual, alertaPulso, estaticaAvance, camaraAvance, fase } =
+      escena.current;
     const visible = sinMovimiento || estaticaAvance >= GUION_ESTATICA.cambioEscena;
     if (grupo.current) grupo.current.visible = visible;
 
@@ -206,7 +255,6 @@ export default function Laptop3D({ escena, vistaPrevia, capasPantalla }: Props) 
       );
     }
 
-    // Onda de alerta 3D que brota sobre la pantalla cuando aparece el pop-up falso
     if (aroAlerta.current && matAro.current) {
       const activo = !sinMovimiento && alertaPulso > 0.01;
       aroAlerta.current.visible = activo;
@@ -225,8 +273,8 @@ export default function Laptop3D({ escena, vistaPrevia, capasPantalla }: Props) 
         colorLuz.current.lerp(COLOR_LUZ_VIRUS, alertaPulso * 0.88);
       }
       luzPantalla.current.color.copy(colorLuz.current);
-      const temblor = sinMovimiento ? 0 : Math.sin(t * 9) * tension * 0.16;
-      luzPantalla.current.intensity = 1.05 - tension * 0.12 + alertaPulso * 2.4 + temblor;
+      const temblor = sinMovimiento ? 0 : Math.sin(t * 9) * tension * 0.12;
+      luzPantalla.current.intensity = 0.95 - tension * 0.12 + alertaPulso * 2.2 + temblor;
     }
 
     if (pantalla.current) {
@@ -244,62 +292,97 @@ export default function Laptop3D({ escena, vistaPrevia, capasPantalla }: Props) 
 
   return (
     <group ref={grupo} position={POSICION_LAPTOP_RATA}>
-      {/* Base de la laptop con teclado y trackpad */}
-      <mesh position={[0, 0.014, 0.01]}>
-        <boxGeometry args={[0.64, 0.028, 0.42]} />
-        <meshStandardMaterial color="#303540" roughness={0.62} metalness={0.28} />
-      </mesh>
-      {/* Área hundida del teclado */}
-      <mesh position={[0, 0.029, -0.02]}>
-        <boxGeometry args={[0.56, 0.005, 0.21]} />
-        <meshStandardMaterial color="#181C24" roughness={0.85} metalness={0.08} />
-      </mesh>
-      {/* Filas sutiles de teclas */}
-      {[-0.095, -0.055, -0.015, 0.025, 0.065].map((kz) => (
-        <mesh key={kz} position={[0, 0.033, kz]}>
-          <boxGeometry args={[0.53, 0.004, 0.024]} />
-          <meshStandardMaterial color="#252A34" roughness={0.78} metalness={0.12} />
-        </mesh>
-      ))}
-      {/* Trackpad */}
-      <mesh position={[0, 0.0295, 0.145]}>
-        <boxGeometry args={[0.17, 0.004, 0.1]} />
-        <meshStandardMaterial color="#3B4250" roughness={0.55} metalness={0.22} />
-      </mesh>
-      {/* Bisagra trasera */}
-      <mesh position={[0, 0.032, -0.19]} rotation-z={Math.PI / 2}>
-        <cylinderGeometry args={[0.015, 0.015, 0.44, 12]} />
-        <meshStandardMaterial color="#232730" roughness={0.6} metalness={0.35} />
+      {/* Soft contact shadow grounding the laptop chassis onto the wooden tabletop */}
+      <mesh position={[0, 0.002, 0.01]} rotation-x={-Math.PI / 2}>
+        <planeGeometry args={[0.72, 0.5]} />
+        <meshBasicMaterial color="#120A06" transparent opacity={0.38} depthWrite={false} />
       </mesh>
 
-      {/* Tapa con bisel y pantalla orientada hacia el constructor (+Z) */}
-      <group position={[0, 0.03, -0.19]} rotation-x={INCLINACION_TAPA}>
-        {/* Carcasa trasera + bisel de la pantalla */}
-        <mesh position={[0, 0.245, -0.006]}>
-          <boxGeometry args={[0.64, 0.49, 0.02]} />
-          <meshStandardMaterial color="#2A2F39" roughness={0.58} metalness={0.3} />
+      {/* Rounded aluminum unibody deck */}
+      <mesh geometry={geometrias.base} position={[0, 0.015, 0.01]} rotation-x={Math.PI / 2}>
+        <meshStandardMaterial color="#3A404D" roughness={0.5} metalness={0.38} />
+      </mesh>
+
+      {/* Subtle rubber feet under the corners */}
+      {[
+        [-0.27, 0.003, -0.16],
+        [0.27, 0.003, -0.16],
+        [-0.27, 0.003, 0.18],
+        [0.27, 0.003, 0.18],
+      ].map(([fx, fy, fz]) => (
+        <mesh key={`${fx}-${fz}`} position={[fx, fy, fz]}>
+          <cylinderGeometry args={[0.016, 0.016, 0.006, 10]} />
+          <meshStandardMaterial color="#14171D" roughness={0.9} metalness={0.05} />
         </mesh>
-        {/* Marco interior oscuro */}
-        <mesh position={[0, 0.245, 0.005]}>
-          <planeGeometry args={[0.605, 0.46]} />
-          <meshBasicMaterial color="#0E1117" />
+      ))}
+
+      {/* Front thumb notch on the deck edge */}
+      <mesh position={[0, 0.025, 0.222]}>
+        <boxGeometry args={[0.085, 0.005, 0.012]} />
+        <meshStandardMaterial color="#20242E" roughness={0.75} metalness={0.2} />
+      </mesh>
+
+      {/* Recessed keyboard well */}
+      <mesh position={[0, 0.0285, -0.028]}>
+        <boxGeometry args={[0.575, 0.003, 0.195]} />
+        <meshStandardMaterial color="#151921" roughness={0.86} metalness={0.08} />
+      </mesh>
+
+      {/* Sculpted keycap rows including split bottom row and spacebar */}
+      {FILAS_TECLADO.map((fila, idx) => (
+        <mesh key={idx} position={[fila.x ?? 0, 0.032, fila.z]}>
+          <boxGeometry args={[fila.ancho, 0.005, fila.fondo]} />
+          <meshStandardMaterial color="#232833" roughness={0.72} metalness={0.14} />
         </mesh>
-        {/* Pequeña cámara web en el bisel superior */}
-        <mesh position={[0, 0.47, 0.007]}>
-          <circleGeometry args={[0.006, 12]} />
-          <meshBasicMaterial color="#4A5568" />
+      ))}
+
+      {/* Flush glass-style trackpad with subtle recessed rim */}
+      <mesh position={[0, 0.0283, 0.14]}>
+        <boxGeometry args={[0.192, 0.002, 0.114]} />
+        <meshStandardMaterial color="#252A34" roughness={0.6} metalness={0.25} />
+      </mesh>
+      <mesh position={[0, 0.0294, 0.14]}>
+        <boxGeometry args={[0.184, 0.002, 0.106]} />
+        <meshStandardMaterial color="#434B5B" roughness={0.42} metalness={0.32} />
+      </mesh>
+
+      {/* Sleek hinge cylinder connecting base and lid */}
+      <mesh position={[0, 0.031, -0.194]} rotation-z={Math.PI / 2}>
+        <cylinderGeometry args={[0.012, 0.012, 0.48, 14]} />
+        <meshStandardMaterial color="#1D212A" roughness={0.55} metalness={0.4} />
+      </mesh>
+
+      {/* Open lid with slim bezel and exact screen anchor for ChatLaptop */}
+      <group position={[0, 0.03, -0.194]} rotation-x={INCLINACION_TAPA}>
+        {/* Rounded aluminum lid shell */}
+        <mesh geometry={geometrias.tapa} position={[0, 0.272, -0.004]}>
+          <meshStandardMaterial color="#353B47" roughness={0.48} metalness={0.38} />
         </mesh>
-        {/* Pantalla 3D con textura WebGL previa y ancla exacta para `ChatLaptop` */}
-        <mesh ref={pantalla} position={[0, 0.242, 0.012]}>
+        {/* Slim matte-black display bezel */}
+        <mesh position={[0, 0.272, 0.0065]}>
+          <planeGeometry args={[0.614, 0.518]} />
+          <meshBasicMaterial color="#0D1016" />
+        </mesh>
+        {/* Centered webcam lens and subtle active indicator dot */}
+        <mesh position={[0, 0.521, 0.008]}>
+          <circleGeometry args={[0.0055, 12]} />
+          <meshBasicMaterial color="#3A4354" />
+        </mesh>
+        <mesh position={[0.015, 0.521, 0.008]}>
+          <circleGeometry args={[0.0022, 8]} />
+          <meshBasicMaterial color="#7BBA92" />
+        </mesh>
+        {/* 3D display plane with WebGL preview and exact CSS3D projection anchor */}
+        <mesh ref={pantalla} position={[0, 0.27, 0.012]}>
           <planeGeometry args={[PANTALLA_ANCHO, PANTALLA_ALTO]} />
           <meshBasicMaterial
             map={texturaPrevia ?? undefined}
             color={texturaPrevia ? "#FFFFFF" : "#14181F"}
           />
         </mesh>
-        {/* Onda luminosa 3D al recibir el aviso de virus */}
-        <mesh ref={aroAlerta} position={[0, 0.242, 0.02]} visible={false}>
-          <ringGeometry args={[0.16, 0.21, 32]} />
+        {/* Expanding alert ring when the fake virus pop-up hits */}
+        <mesh ref={aroAlerta} position={[0, 0.27, 0.02]} visible={false}>
+          <ringGeometry args={[0.17, 0.22, 32]} />
           <meshBasicMaterial
             ref={matAro}
             color="#F24464"
@@ -308,8 +391,8 @@ export default function Laptop3D({ escena, vistaPrevia, capasPantalla }: Props) 
             side={THREE.DoubleSide}
           />
         </mesh>
-        {/* Brillo de la pantalla hacia el rostro del constructor (+Z) */}
-        <pointLight ref={luzPantalla} position={[0, 0.26, 0.55]} distance={4.2} decay={2} />
+        {/* Balanced screen glow illuminating the worker's face (+Z) */}
+        <pointLight ref={luzPantalla} position={[0, 0.28, 0.52]} distance={4.2} decay={2} />
       </group>
     </group>
   );

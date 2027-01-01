@@ -8,17 +8,19 @@ import { clone } from "three/examples/jsm/utils/SkeletonUtils.js";
 import { GUION_ESTATICA, tramoTrampa } from "./camaraTrampa";
 import type { ConEscenaTrampa } from "./estadoTrampa";
 
-/** Reutilizamos el mismo modelo optimizado de la cafetería que en La Serpiente. */
+/** Shared optimized café scene reused from The Snake. */
 const MODELO_CAFETERIA = "/modelos/coffe_shop.glb";
 
 /**
- * Desplazamiento y giro de `coffe_shop.glb` para centrar al constructor en el origen
- * mirando hacia `-Z`, frente a su mesa con la laptop.
+ * Translation and Y rotation of `coffe_shop.glb` that place the construction worker
+ * at the origin facing `-Z`, right behind the wooden table and laptop.
  */
 const DESPLAZAMIENTO_OBRERO: [number, number, number] = [-11.72, -2.18, 4.15];
 const GIRO_OBRERO_Y = 0.346;
+/** Worker waist pivot in `coffe_shop.glb` local coordinates for natural breathing/leaning. */
+const PIVOTE_OBRERO_LOCAL: [number, number, number] = [11.72, 1.18, -4.15];
 
-/** Materiales pertenecientes al constructor (y el cojín detrás de su espalda) para ocultarlos al hacer zoom. */
+/** Material names belonging to the worker and cushion so they can be grouped, animated, and hidden on zoom. */
 const MATERIALES_OBRERO = new Set([
   "Worker_Yellow",
   "Skin.007",
@@ -34,7 +36,7 @@ const MATERIALES_OBRERO = new Set([
   "lambert8SG",
 ]);
 
-/** Configuración de los 5 iconos 3D de alerta de virus que brotan sobre la laptop. */
+/** 3D virus warning icons floating over the laptop during the initial alert. */
 const ALERTAS_VIRUS_CONFIG = [
   { x: -0.04, yBase: 0.14, z: -1.52, escala: 0.14, color: "#F24464", fase: 0.0, altura: 0.32 },
   { x: -0.34, yBase: 0.22, z: -1.46, escala: 0.105, color: "#F29B38", fase: 1.3, altura: 0.36 },
@@ -43,7 +45,41 @@ const ALERTAS_VIRUS_CONFIG = [
   { x: 0.16, yBase: 0.44, z: -1.44, escala: 0.09, color: "#F29B38", fase: 5.0, altura: 0.28 },
 ] as const;
 
-/** Crea un triángulo de advertencia 3D limpio (misma estética low-poly que los corazones de La Serpiente). */
+/** Builds a centered rounded beveled block for organic cushions, armrests, and tabletops. */
+function crearBloqueRedondeado(
+  ancho: number,
+  alto: number,
+  profundidad: number,
+  radio: number,
+  bisel: number,
+): THREE.ExtrudeGeometry {
+  const hw = ancho / 2;
+  const hh = alto / 2;
+  const r = Math.min(radio, hw * 0.45, hh * 0.45);
+  const shape = new THREE.Shape();
+  shape.moveTo(-hw + r, -hh);
+  shape.lineTo(hw - r, -hh);
+  shape.quadraticCurveTo(hw, -hh, hw, -hh + r);
+  shape.lineTo(hw, hh - r);
+  shape.quadraticCurveTo(hw, hh, hw - r, hh);
+  shape.lineTo(-hw + r, hh);
+  shape.quadraticCurveTo(-hw, hh, -hw, hh - r);
+  shape.lineTo(-hw, -hh + r);
+  shape.quadraticCurveTo(-hw, -hh, -hw + r, -hh);
+
+  const geo = new THREE.ExtrudeGeometry(shape, {
+    depth: Math.max(0.01, profundidad - bisel * 2),
+    bevelEnabled: true,
+    bevelThickness: bisel,
+    bevelSize: bisel,
+    bevelSegments: 3,
+    curveSegments: 10,
+  });
+  geo.center();
+  return geo;
+}
+
+/** Creates a hollow low-poly 3D warning triangle matching the café aesthetic. */
 function crearGeometriaTrianguloAlerta(): THREE.ExtrudeGeometry {
   const r = 0.72;
   const forma = new THREE.Shape();
@@ -52,7 +88,6 @@ function crearGeometriaTrianguloAlerta(): THREE.ExtrudeGeometry {
   forma.lineTo(r * 0.92, -r * 0.65);
   forma.closePath();
 
-  // Hueco triangular interior para que el icono de advertencia se lea claro desde cualquier ángulo
   const hueco = new THREE.Path();
   const ri = 0.38;
   hueco.moveTo(0, ri * 0.85);
@@ -72,20 +107,99 @@ function crearGeometriaTrianguloAlerta(): THREE.ExtrudeGeometry {
   return geo;
 }
 
-/** Clona `coffe_shop.glb` con materiales mates y agrupa las mallas del constructor para ocultarlas al acercar la cámara. */
+/**
+ * Rotates the worker's two separated bare-arm vertex islands inside `Skin.007` downward and
+ * slightly inward around their sleeve sockets so they rest naturally toward the laptop/table
+ * instead of sticking horizontally into mid-air. Does not modify `coffe_shop.glb`.
+ */
+function reposarBrazosObrero(mallaSkin: THREE.Mesh): THREE.BufferGeometry {
+  const geo = mallaSkin.geometry.clone();
+  const pos = geo.getAttribute("position");
+  const norm = geo.getAttribute("normal");
+  if (!pos) return geo;
+
+  const matMundo = new THREE.Matrix4()
+    .makeRotationY(GIRO_OBRERO_Y)
+    .multiply(new THREE.Matrix4().makeTranslation(...DESPLAZAMIENTO_OBRERO));
+  const matInv = matMundo.clone().invert();
+  const rotMundo = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), GIRO_OBRERO_Y);
+  const rotInv = rotMundo.clone().invert();
+
+  const pivoteIzq = new THREE.Vector3(0.44, 0.02, 0.05);
+  const pivoteDer = new THREE.Vector3(-0.49, -0.02, 0.05);
+  const giroIzq = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.42, 0.2, 0.05, "YXZ"));
+  const giroDer = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.4, -0.18, -0.05, "YXZ"));
+
+  const p = new THREE.Vector3();
+  const n = new THREE.Vector3();
+
+  for (let i = 0; i < pos.count; i += 1) {
+    p.fromBufferAttribute(pos, i).applyMatrix4(matMundo);
+
+    let pivote: THREE.Vector3 | null = null;
+    let giro: THREE.Quaternion | null = null;
+    if (p.x > 0.28) {
+      pivote = pivoteIzq;
+      giro = giroIzq;
+    } else if (p.x < -0.32) {
+      pivote = pivoteDer;
+      giro = giroDer;
+    }
+
+    if (!pivote || !giro) continue;
+
+    p.sub(pivote).applyQuaternion(giro).add(pivote).applyMatrix4(matInv);
+    pos.setXYZ(i, p.x, p.y, p.z);
+
+    if (norm) {
+      n.fromBufferAttribute(norm, i)
+        .applyQuaternion(rotMundo)
+        .applyQuaternion(giro)
+        .applyQuaternion(rotInv)
+        .normalize();
+      norm.setXYZ(i, n.x, n.y, n.z);
+    }
+  }
+
+  pos.needsUpdate = true;
+  if (norm) norm.needsUpdate = true;
+  geo.computeBoundingSphere();
+  mallaSkin.geometry = geo;
+  return geo;
+}
+
+/**
+ * Clones `coffe_shop.glb` with matte materials, reposes the worker's arms at runtime,
+ * and groups the worker meshes around his waist pivot so he can breathe and react smoothly.
+ */
 function clonarCafeteriaParaRata(original: THREE.Object3D) {
   const copia = clone(original);
-  const grupoObrero = new THREE.Group();
-  grupoObrero.name = "obreroCafeteria";
+  const pivoteObrero = new THREE.Group();
+  pivoteObrero.name = "obreroCafeteria";
+  pivoteObrero.position.set(...PIVOTE_OBRERO_LOCAL);
+
+  const offsetObrero = new THREE.Group();
+  offsetObrero.position.set(
+    -PIVOTE_OBRERO_LOCAL[0],
+    -PIVOTE_OBRERO_LOCAL[1],
+    -PIVOTE_OBRERO_LOCAL[2],
+  );
+  pivoteObrero.add(offsetObrero);
+
   const mallasObrero: THREE.Mesh[] = [];
+  const geometriasClonadas: THREE.BufferGeometry[] = [];
 
   copia.traverse((objeto) => {
     if (!(objeto instanceof THREE.Mesh)) return;
     objeto.frustumCulled = false;
 
     const matOriginal = Array.isArray(objeto.material) ? objeto.material[0] : objeto.material;
-    if (matOriginal?.name && MATERIALES_OBRERO.has(matOriginal.name)) {
+    const nombreMat = matOriginal?.name ?? "";
+    if (nombreMat && MATERIALES_OBRERO.has(nombreMat)) {
       mallasObrero.push(objeto);
+      if (nombreMat === "Skin.007") {
+        geometriasClonadas.push(reposarBrazosObrero(objeto));
+      }
     }
 
     const mat = Array.isArray(objeto.material)
@@ -101,21 +215,21 @@ function clonarCafeteriaParaRata(original: THREE.Object3D) {
 
   const padreObrero = mallasObrero[0]?.parent;
   if (padreObrero) {
-    padreObrero.add(grupoObrero);
+    padreObrero.add(pivoteObrero);
     for (const malla of mallasObrero) {
-      grupoObrero.add(malla);
+      offsetObrero.add(malla);
     }
   }
 
-  return copia;
+  return { copia, pivoteObrero, geometriasClonadas };
 }
 
 /**
- * Escena 3D de la cafetería (`coffe_shop.glb`) reutilizada para la trampa de La Rata:
- * - Centra la vista en el constructor sentado en la zona de sillones.
- * - Completa su sillón azul (a juego con el sillón vecino) y la mesa de madera frente a él para la laptop.
- * - Muestra triángulos de advertencia 3D pulsando sobre la laptop cuando salta el aviso falso de virus.
- * - Oculta al constructor y su sillón al acercarse a la pantalla de la laptop para dejar la vista despejada.
+ * 3D café scene (`coffe_shop.glb`) adapted for The Rat:
+ * - Reposes the worker's arms toward the table/laptop and animates subtle breathing and reactions.
+ * - Replaces blocky furniture with rounded beveled cushions, tabletop, mug/saucer, wireless mouse,
+ *   and soft contact shadows so every prop feels grounded.
+ * - Hides the worker and armchair on final zoom so the laptop screen stays unobstructed.
  */
 export default function ModeloCafeteriaRata({ escena }: ConEscenaTrampa) {
   const { scene } = useGLTF(MODELO_CAFETERIA, false);
@@ -123,34 +237,49 @@ export default function ModeloCafeteriaRata({ escena }: ConEscenaTrampa) {
   const grupoSillon = useRef<THREE.Group>(null);
   const grupoAlertas = useRef<THREE.Group>(null);
   const refsAlertas = useRef<(THREE.Group | null)[]>([]);
-  const obreroRef = useRef<THREE.Object3D | null>(null);
+  const obreroRef = useRef<THREE.Group | null>(null);
+  const inclinacionObrero = useRef(0);
   const progresoAlertas = useRef(0);
 
-  const geometriaTriangulo = useMemo(() => crearGeometriaTrianguloAlerta(), []);
+  const geometrias = useMemo(
+    () => ({
+      triangulo: crearGeometriaTrianguloAlerta(),
+      asiento: crearBloqueRedondeado(1.48, 0.36, 1.12, 0.14, 0.055),
+      baseSillon: crearBloqueRedondeado(1.64, 0.16, 1.2, 0.08, 0.025),
+      respaldo: crearBloqueRedondeado(1.62, 1.14, 0.28, 0.16, 0.055),
+      cojinLumbar: crearBloqueRedondeado(1.18, 0.42, 0.16, 0.14, 0.05),
+      brazoSillon: crearBloqueRedondeado(0.24, 0.68, 1.18, 0.09, 0.04),
+      cubiertaMesa: crearBloqueRedondeado(1.62, 0.92, 0.08, 0.11, 0.022),
+      marcoMesa: crearBloqueRedondeado(1.44, 0.74, 0.08, 0.07, 0.015),
+      mouse: crearBloqueRedondeado(0.082, 0.128, 0.032, 0.034, 0.012),
+    }),
+    [],
+  );
 
-  const escenaClonada = useMemo(() => clonarCafeteriaParaRata(scene), [scene]);
+  const datosEscena = useMemo(() => clonarCafeteriaParaRata(scene), [scene]);
 
   useEffect(() => {
-    obreroRef.current = escenaClonada.getObjectByName("obreroCafeteria") ?? null;
+    obreroRef.current = datosEscena.pivoteObrero;
 
     return () => {
       obreroRef.current = null;
-      geometriaTriangulo.dispose();
-      escenaClonada.traverse((objeto) => {
+      Object.values(geometrias).forEach((g) => g.dispose());
+      datosEscena.geometriasClonadas.forEach((g) => g.dispose());
+      datosEscena.copia.traverse((objeto) => {
         if (!(objeto instanceof THREE.Mesh)) return;
         const lista = Array.isArray(objeto.material) ? objeto.material : [objeto.material];
         lista.forEach((m) => m.dispose());
       });
     };
-  }, [escenaClonada, geometriaTriangulo]);
+  }, [datosEscena, geometrias]);
 
   useFrame(({ clock }, delta) => {
-    const { sinMovimiento, estaticaAvance, camaraAvance, fase } = escena.current;
+    const { sinMovimiento, estaticaAvance, camaraAvance, fase, reaccion, alertaPulso } =
+      escena.current;
     const visible = sinMovimiento || estaticaAvance >= GUION_ESTATICA.cambioEscena;
     if (grupo.current) grupo.current.visible = visible;
     if (!visible) return;
 
-    // Al hacer zoom directo hacia la pantalla de la laptop, oculta al obrero y su sillón para evitar obstrucciones
     const obrero = obreroRef.current;
     const mostrarObrero = camaraAvance < 1.32;
     if (obrero && obrero.visible !== mostrarObrero) {
@@ -162,7 +291,29 @@ export default function ModeloCafeteriaRata({ escena }: ConEscenaTrampa) {
 
     const t = sinMovimiento ? 0 : clock.elapsedTime;
 
-    // Triángulos de advertencia 3D sobre la laptop durante la alerta y el acercamiento
+    // Subtle breathing, forward lean toward the laptop, and calm recoil on alert.
+    if (obrero && mostrarObrero) {
+      const sobresalto = sinMovimiento ? 0 : alertaPulso * 0.055;
+      const metaInclinacion =
+        reaccion === "estafado" || reaccion === "error"
+          ? 0.045
+          : fase === "alerta" || fase === "viajeHombro" || fase === "hombro"
+            ? -0.045 + sobresalto
+            : -0.02;
+      inclinacionObrero.current = sinMovimiento
+        ? metaInclinacion
+        : THREE.MathUtils.damp(inclinacionObrero.current, metaInclinacion, 4.5, delta);
+
+      const respiracion = sinMovimiento ? 0 : Math.sin(t * 1.6) * 0.008;
+      const vaivenY = sinMovimiento ? 0 : Math.sin(t * 0.72) * 0.015;
+      obrero.position.set(
+        PIVOTE_OBRERO_LOCAL[0],
+        PIVOTE_OBRERO_LOCAL[1] + respiracion,
+        PIVOTE_OBRERO_LOCAL[2],
+      );
+      obrero.rotation.set(inclinacionObrero.current + respiracion * 1.4, vaivenY, 0);
+    }
+
     const alertasActivas =
       fase === "alerta" || fase === "viajeHombro" || fase === "hombro" || fase === "viajeZoom";
     const metaAlertas = alertasActivas ? 1 - tramoTrampa(camaraAvance, [1.1, 1.5]) : 0;
@@ -198,93 +349,115 @@ export default function ModeloCafeteriaRata({ escena }: ConEscenaTrampa) {
 
   return (
     <group ref={grupo}>
-      {/* Cafetería original alineada al constructor mirando hacia -Z */}
+      {/* Original café aligned to the worker facing -Z */}
       <group rotation-y={GIRO_OBRERO_Y}>
-        <primitive object={escenaClonada} position={DESPLAZAMIENTO_OBRERO} />
+        <primitive object={datosEscena.copia} position={DESPLAZAMIENTO_OBRERO} />
       </group>
 
-      {/* Sillón azul low-poly bajo el constructor (a juego con el sillón azul vecino en coffe_shop.glb) */}
+      {/* Rounded low-poly blue armchair with contoured cushions, tilted backrest, and contact shadow */}
       <group ref={grupoSillon} position={[-0.04, 0, 0.26]}>
-        {/* Cojín del asiento */}
-        <mesh position={[0, -1.36, -0.02]}>
-          <boxGeometry args={[1.48, 0.44, 1.16]} />
-          <meshStandardMaterial color="#344B63" roughness={0.92} metalness={0.02} />
+        <mesh position={[0, -2.125, 0.04]} rotation-x={-Math.PI / 2} scale={[1.15, 0.88, 1]}>
+          <circleGeometry args={[0.96, 24]} />
+          <meshBasicMaterial color="#0F0A07" transparent opacity={0.34} depthWrite={false} />
         </mesh>
-        {/* Base inferior del sillón */}
-        <mesh position={[0, -1.62, 0.02]}>
-          <boxGeometry args={[1.66, 0.16, 1.24]} />
-          <meshStandardMaterial color="#273A4E" roughness={0.92} metalness={0.02} />
+        <mesh geometry={geometrias.asiento} position={[0, -1.36, -0.02]}>
+          <meshStandardMaterial color="#364F68" roughness={0.9} metalness={0.02} />
         </mesh>
-        {/* Respaldo detrás del cojín rojo */}
-        <mesh position={[0, -0.84, 0.62]} rotation-x={0.08}>
-          <boxGeometry args={[1.68, 1.16, 0.28]} />
-          <meshStandardMaterial color="#2C4157" roughness={0.92} metalness={0.02} />
+        <mesh geometry={geometrias.baseSillon} position={[0, -1.62, 0.02]}>
+          <meshStandardMaterial color="#26394D" roughness={0.92} metalness={0.02} />
         </mesh>
-        {/* Descansabrazos izquierdo y derecho */}
-        <mesh position={[0.78, -1.1, 0.02]}>
-          <boxGeometry args={[0.22, 0.72, 1.22]} />
-          <meshStandardMaterial color="#2C4157" roughness={0.92} metalness={0.02} />
+        <mesh geometry={geometrias.respaldo} position={[0, -0.84, 0.62]} rotation-x={0.14}>
+          <meshStandardMaterial color="#2E445B" roughness={0.9} metalness={0.02} />
         </mesh>
-        <mesh position={[-0.78, -1.1, 0.02]}>
-          <boxGeometry args={[0.22, 0.72, 1.22]} />
-          <meshStandardMaterial color="#2C4157" roughness={0.92} metalness={0.02} />
+        <mesh geometry={geometrias.cojinLumbar} position={[0, -1.04, 0.45]} rotation-x={0.16}>
+          <meshStandardMaterial color="#405D78" roughness={0.88} metalness={0.02} />
         </mesh>
-        {/* Cuatro patas oscuras apoyadas sobre la alfombra (y = -2.13) */}
+        <mesh geometry={geometrias.brazoSillon} position={[0.78, -1.12, 0.02]}>
+          <meshStandardMaterial color="#2C4157" roughness={0.9} metalness={0.02} />
+        </mesh>
+        <mesh geometry={geometrias.brazoSillon} position={[-0.78, -1.12, 0.02]}>
+          <meshStandardMaterial color="#2C4157" roughness={0.9} metalness={0.02} />
+        </mesh>
         {[
-          [-0.68, -1.91, -0.44],
-          [0.68, -1.91, -0.44],
-          [-0.68, -1.91, 0.48],
-          [0.68, -1.91, 0.48],
-        ].map(([px, py, pz]) => (
-          <mesh key={`${px}-${pz}`} position={[px, py, pz]}>
-            <cylinderGeometry args={[0.045, 0.032, 0.44, 8]} />
-            <meshStandardMaterial color="#2B2420" roughness={0.85} metalness={0.08} />
+          [-0.66, -1.91, -0.44, 0.06, -0.06],
+          [0.66, -1.91, -0.44, 0.06, 0.06],
+          [-0.66, -1.91, 0.48, -0.06, -0.06],
+          [0.66, -1.91, 0.48, -0.06, 0.06],
+        ].map(([px, py, pz, rx, rz]) => (
+          <mesh key={`${px}-${pz}`} position={[px, py, pz]} rotation={[rx, 0, rz]}>
+            <cylinderGeometry args={[0.044, 0.028, 0.45, 10]} />
+            <meshStandardMaterial color="#34261E" roughness={0.84} metalness={0.06} />
           </mesh>
         ))}
       </group>
 
-      {/* Mesa de madera frente al constructor sobre la alfombra redonda */}
+      {/* Beveled wooden café table with props and grounded contact shadows */}
       <group position={[-0.04, 0, -1.44]}>
-        {/* Cubierta superior (superficie en y = -0.62) */}
-        <mesh position={[0, -0.66, 0]}>
-          <boxGeometry args={[1.56, 0.08, 0.88]} />
-          <meshStandardMaterial color="#704730" roughness={0.88} metalness={0.02} />
+        <mesh position={[0, -2.125, 0]} rotation-x={-Math.PI / 2} scale={[1.22, 0.78, 1]}>
+          <circleGeometry args={[0.92, 24]} />
+          <meshBasicMaterial color="#0F0A07" transparent opacity={0.34} depthWrite={false} />
         </mesh>
-        {/* Marco inferior de la mesa */}
-        <mesh position={[0, -0.74, 0]}>
-          <boxGeometry args={[1.42, 0.09, 0.74]} />
-          <meshStandardMaterial color="#523220" roughness={0.9} metalness={0.02} />
+        {/* Rounded tabletop whose top face sits flush at y = -0.62 */}
+        <mesh geometry={geometrias.cubiertaMesa} position={[0, -0.66, 0]} rotation-x={Math.PI / 2}>
+          <meshStandardMaterial color="#764C34" roughness={0.84} metalness={0.03} />
         </mesh>
-        {/* Cuatro patas apoyadas en la alfombra (y = -2.13) */}
+        <mesh geometry={geometrias.marcoMesa} position={[0, -0.74, 0]} rotation-x={Math.PI / 2}>
+          <meshStandardMaterial color="#523220" roughness={0.88} metalness={0.02} />
+        </mesh>
+        {/* Tapered cylindrical wooden legs */}
         {[
-          [-0.64, -1.44, -0.32],
-          [0.64, -1.44, -0.32],
-          [-0.64, -1.44, 0.32],
-          [0.64, -1.44, 0.32],
+          [-0.63, -1.44, -0.31],
+          [0.63, -1.44, -0.31],
+          [-0.63, -1.44, 0.31],
+          [0.63, -1.44, 0.31],
         ].map(([px, py, pz]) => (
           <mesh key={`${px}-${pz}`} position={[px, py, pz]}>
-            <boxGeometry args={[0.08, 1.38, 0.08]} />
-            <meshStandardMaterial color="#4A2D1C" roughness={0.9} metalness={0.02} />
+            <cylinderGeometry args={[0.042, 0.03, 1.38, 10]} />
+            <meshStandardMaterial color="#4A2D1C" roughness={0.88} metalness={0.03} />
           </mesh>
         ))}
-        {/* Taza de café del obrero a un lado de la laptop */}
-        <group position={[0.54, -0.62, 0.14]}>
-          <mesh position={[0, 0.085, 0]}>
-            <cylinderGeometry args={[0.068, 0.056, 0.17, 12]} />
-            <meshStandardMaterial color="#D68B46" roughness={0.78} metalness={0.05} />
+
+        {/* Ceramic coffee mug + saucer + contact shadow */}
+        <group position={[0.56, -0.62, 0.14]}>
+          <mesh position={[0, 0.002, 0]} rotation-x={-Math.PI / 2}>
+            <circleGeometry args={[0.125, 20]} />
+            <meshBasicMaterial color="#120A06" transparent opacity={0.32} depthWrite={false} />
           </mesh>
-          <mesh position={[0, 0.155, 0]}>
-            <cylinderGeometry args={[0.058, 0.058, 0.015, 12]} />
-            <meshStandardMaterial color="#3A2012" roughness={0.6} metalness={0.05} />
+          <mesh position={[0, 0.01, 0]}>
+            <cylinderGeometry args={[0.112, 0.088, 0.018, 20]} />
+            <meshStandardMaterial color="#E6DCCE" roughness={0.68} metalness={0.04} />
           </mesh>
-          <mesh position={[0.072, 0.085, 0]} rotation-z={Math.PI / 2}>
-            <torusGeometry args={[0.042, 0.014, 8, 12, Math.PI]} />
-            <meshStandardMaterial color="#D68B46" roughness={0.78} metalness={0.05} />
+          <mesh position={[0, 0.095, 0]}>
+            <cylinderGeometry args={[0.07, 0.054, 0.16, 18]} />
+            <meshStandardMaterial color="#D68B46" roughness={0.72} metalness={0.05} />
+          </mesh>
+          <mesh position={[0, 0.168, 0]}>
+            <cylinderGeometry args={[0.062, 0.062, 0.012, 18]} />
+            <meshStandardMaterial color="#361E11" roughness={0.45} metalness={0.05} />
+          </mesh>
+          <mesh position={[0.072, 0.098, 0]} rotation-z={Math.PI / 2}>
+            <torusGeometry args={[0.042, 0.012, 10, 16, Math.PI]} />
+            <meshStandardMaterial color="#D68B46" roughness={0.72} metalness={0.05} />
+          </mesh>
+        </group>
+
+        {/* Compact wireless mouse beside the laptop with scroll wheel and contact shadow */}
+        <group position={[-0.45, -0.62, 0.13]} rotation-y={0.14}>
+          <mesh position={[0, 0.002, 0]} rotation-x={-Math.PI / 2} scale={[0.8, 1.18, 1]}>
+            <circleGeometry args={[0.068, 16]} />
+            <meshBasicMaterial color="#120A06" transparent opacity={0.34} depthWrite={false} />
+          </mesh>
+          <mesh geometry={geometrias.mouse} position={[0, 0.018, 0]} rotation-x={Math.PI / 2}>
+            <meshStandardMaterial color="#2C323E" roughness={0.55} metalness={0.28} />
+          </mesh>
+          <mesh position={[0, 0.036, -0.026]} rotation-z={Math.PI / 2}>
+            <cylinderGeometry args={[0.007, 0.007, 0.01, 10]} />
+            <meshStandardMaterial color="#14181F" roughness={0.8} metalness={0.1} />
           </mesh>
         </group>
       </group>
 
-      {/* Triángulos de advertencia 3D flotando sobre la laptop cuando salta el falso aviso de virus */}
+      {/* 3D virus warning triangles pulsing over the laptop */}
       <group ref={grupoAlertas} visible={false}>
         {ALERTAS_VIRUS_CONFIG.map((cfg, idx) => (
           <group
@@ -294,7 +467,7 @@ export default function ModeloCafeteriaRata({ escena }: ConEscenaTrampa) {
             }}
             position={[cfg.x, cfg.yBase, cfg.z]}
           >
-            <mesh geometry={geometriaTriangulo}>
+            <mesh geometry={geometrias.triangulo}>
               <meshStandardMaterial
                 color={cfg.color}
                 emissive={cfg.color}
@@ -303,7 +476,6 @@ export default function ModeloCafeteriaRata({ escena }: ConEscenaTrampa) {
                 metalness={0.08}
               />
             </mesh>
-            {/* Signo de exclamación en el centro del triángulo */}
             <mesh position={[0, 0.05, 0]}>
               <boxGeometry args={[0.14, 0.36, 0.22]} />
               <meshStandardMaterial

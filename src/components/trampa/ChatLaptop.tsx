@@ -128,16 +128,15 @@ export default function ChatLaptop({
         )}
       </header>
 
-      {/* Franja breve con el contexto del post donde el obrero pidió ayuda */}
-      {contextoForo && (
-        <div className={estilos.contextoForo}>
-          <span className={estilos.contextoAlerta}>{contextoForo.alerta}</span>
-          <span className={estilos.contextoPost}>{contextoForo.publicacionUsuario}</span>
-        </div>
-      )}
+      {/* Thread history starts with the original forum post card so it scrolls naturally with the chat. */}
+      <div ref={hiloRef} className={estilos.laptopHilo} data-trampa-scroll="true">
+        {contextoForo && (
+          <div className={estilos.contextoForo}>
+            <span className={estilos.contextoAlerta}>{contextoForo.alerta}</span>
+            <span className={estilos.contextoPost}>{contextoForo.publicacionUsuario}</span>
+          </div>
+        )}
 
-      {/* Historial de mensajes en el hilo */}
-      <div ref={hiloRef} className={estilos.laptopHilo}>
         {mensajes.map((mensaje) => {
           if (mensaje.autor === "sistema") {
             return (
@@ -190,6 +189,7 @@ export default function ChatLaptop({
       {/* Bandeja de las 4 opciones de respuesta */}
       <div
         className={estilos.laptopBandeja}
+        data-trampa-scroll="true"
         data-visible={mostrarOpciones}
         inert={!mostrarOpciones}
       >

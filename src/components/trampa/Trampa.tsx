@@ -318,6 +318,34 @@ function JuegoConversacion({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [rebobinando, saltarRebobinado]);
 
+  /** Blocks wheel scroll chaining to window while embedded in Detalle so Portada/Carrusel stay open. */
+  useEffect(() => {
+    if (independiente) return;
+    const onWheel = (e: WheelEvent) => {
+      if (e.ctrlKey || e.metaKey || e.deltaY === 0) return;
+
+      let node: Element | null = e.target instanceof Element ? e.target : null;
+      while (node) {
+        if (node instanceof HTMLElement && node.dataset.trampaScroll === "true") {
+          const { overflowY } = window.getComputedStyle(node);
+          const canScrollY = overflowY === "auto" || overflowY === "scroll";
+          if (canScrollY && node.scrollHeight > node.clientHeight + 1) {
+            const canScrollUp = e.deltaY < 0 && node.scrollTop > 0;
+            const canScrollDown =
+              e.deltaY > 0 && node.scrollTop + node.clientHeight < node.scrollHeight - 1;
+            if (canScrollUp || canScrollDown) return;
+          }
+        }
+        node = node.parentElement;
+      }
+
+      e.preventDefault();
+    };
+
+    window.addEventListener("wheel", onWheel, { passive: false });
+    return () => window.removeEventListener("wheel", onWheel);
+  }, [independiente]);
+
   const alMontarAncla = useCallback(
     (nodo: HTMLElement | null) => {
       if (independiente || contenedorPortal !== undefined) return;
@@ -441,7 +469,7 @@ function JuegoConversacion({
               aria-labelledby="animal-elegido"
             >
               <div className={estilos.respaldoVolver} aria-hidden="true" />
-              <div className={estilos.escenaPlanaScroll}>
+              <div className={estilos.escenaPlanaScroll} data-trampa-scroll="true">
                 <div className={estilos.escenaPlanaContenido}>
                   <div className={estilos.escenaPlanaChat}>{vistaChat}</div>
                   <div className={estilos.escenaPlanaPanel}>{panelDerecho}</div>

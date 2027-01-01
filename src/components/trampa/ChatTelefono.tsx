@@ -127,7 +127,7 @@ export default function ChatTelefono({
         </button>
       </header>
 
-      <div ref={hiloRef} className={estilos.hilo}>
+      <div ref={hiloRef} className={estilos.hilo} data-trampa-scroll="true">
         {mensajes.map((mensaje) => {
           if (mensaje.autor === "sistema") {
             return (
@@ -179,6 +179,7 @@ export default function ChatTelefono({
 
       <div
         className={estilos.bandejaOpciones}
+        data-trampa-scroll="true"
         data-visible={mostrarOpciones}
         inert={!mostrarOpciones}
       >

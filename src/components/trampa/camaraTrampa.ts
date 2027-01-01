@@ -76,26 +76,26 @@ const PARADAS_ZOOM_SERPIENTE: ParadaCamara[] = [
 /* ---------- Recorrido de La Rata (Constructor con laptop en la cafetería) ---------- */
 
 /**
- * Tramo 1 (`camaraAvance` de 0 a 1):
- * - 0.0: Plano amplio del constructor en su sillón con la laptop frente a él y los avisos de virus encima.
- * - 1.0: Acercamiento al obrero frente a su laptop mientras aparece la tarjeta de contexto del foro.
+ * Segment 1 (`camaraAvance` from 0 to 1):
+ * - 0.0: Three-quarter café establishing shot framing the worker, table, and laptop.
+ * - 1.0: Closer framing on the worker and laptop while the forum context card appears.
  */
 const PARADAS_HOMBRO_RATA: ParadaCamara[] = [
-  { camara: [2.75, 1.05, -4.35], mira: [-0.08, -0.22, -0.55] },
-  { camara: [2.35, 0.88, -3.85], mira: [-0.07, -0.08, -0.64] },
-  { camara: [1.95, 0.72, -3.35], mira: [-0.06, 0.04, -0.72] },
+  { camara: [2.45, 0.96, -3.95], mira: [-0.04, -0.22, -0.68] },
+  { camara: [2.1, 0.82, -3.45], mira: [-0.02, -0.17, -0.82] },
+  { camara: [1.75, 0.68, -2.95], mira: [0.0, -0.12, -0.96] },
 ];
 
 /**
- * Tramo 2 (`camaraAvance` de 1 a 2):
- * - 1.0: Acercamiento al constructor y su laptop.
- * - 2.0: Encuadre perpendicular de la pantalla de la laptop a la izquierda dejando libre el panel derecho.
+ * Segment 2 (`camaraAvance` from 1 to 2):
+ * - Keeps the laptop screen centered throughout the arc so it never drifts over empty furniture.
+ * - 2.0: Close perpendicular framing of the laptop screen in the left half, clearing Back and PanelDerecho.
  */
 const PARADAS_ZOOM_RATA: ParadaCamara[] = [
-  { camara: [1.95, 0.72, -3.35], mira: [-0.06, 0.04, -0.72] },
-  { camara: [1.5, 0.36, -1.55], mira: [0.06, -0.22, -1.35] },
-  { camara: [0.88, 0.12, -0.58], mira: [0.2, -0.33, -1.54] },
-  { camara: [0.28, -0.05, -0.26], mira: [0.28, -0.35, -1.59] },
+  { camara: [1.75, 0.68, -2.95], mira: [0.0, -0.12, -0.96] },
+  { camara: [1.45, 0.42, -1.48], mira: [0.05, -0.28, -1.48] },
+  { camara: [0.82, 0.14, -0.82], mira: [0.14, -0.31, -1.56] },
+  { camara: [0.2, -0.07, -0.49], mira: [0.2, -0.32, -1.6] },
 ];
 
 const curva = (puntos: Punto[]) =>
