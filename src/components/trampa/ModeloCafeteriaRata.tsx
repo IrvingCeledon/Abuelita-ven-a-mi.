@@ -8,18 +8,23 @@ import { clone } from "three/examples/jsm/utils/SkeletonUtils.js";
 import { GUION_ESTATICA, tramoTrampa } from "./camaraTrampa";
 import type { ConEscenaTrampa } from "./estadoTrampa";
 
-/** Shared optimized café scene reused from The Snake, now including the rigged worker skeleton. */
+/** Shared optimized café scene reused from The Snake (without the old worker). */
 const MODELO_CAFETERIA = "/modelos/coffe_shop.glb";
+/** Dedicated Blender-rigged original construction worker aligned to The Rat scene. */
+const MODELO_OBRERO = "/modelos/obrero.glb";
 
 /**
- * Translation and Y rotation of `coffe_shop.glb` that place the construction worker
+ * Translation and Y rotation of `coffe_shop.glb` that place the café seating corner
  * at the origin facing `-Z`, right behind the wooden table and laptop.
  */
 const DESPLAZAMIENTO_OBRERO: [number, number, number] = [-11.72, -2.18, 4.15];
 const GIRO_OBRERO_Y = 0.346;
 
+/** Forward seating nudge so the worker's hands comfortably reach the laptop keyboard. */
+const POSICION_OBRERO: [number, number, number] = [0, 0, -0.22];
+
 /** Subtle typing cadence inspired by `portada/Estafador.tsx`, applied only during `calma`. */
-const TECLEO = { rapidez: 11.5, fuerza: 0.065 };
+const TECLEO = { rapidez: 11.2, fuerzaMano: 0.075, fuerzaAntebrazo: 0.022 };
 
 /** 3D virus warning icons floating over the laptop during the initial alert. */
 const ALERTAS_VIRUS_CONFIG = [
@@ -92,8 +97,8 @@ function crearGeometriaTrianguloAlerta(): THREE.ExtrudeGeometry {
   return geo;
 }
 
-/** Clones `coffe_shop.glb` with consistent matte materials while keeping both skeletons intact. */
-function clonarCafeteriaMate(original: THREE.Object3D) {
+/** Clones a GLTF scene with consistent matte materials while keeping skeletons intact. */
+function clonarEscenaMate(original: THREE.Object3D) {
   const copia = clone(original);
   copia.traverse((objeto) => {
     if (!(objeto instanceof THREE.Mesh)) return;
@@ -112,21 +117,20 @@ function clonarCafeteriaMate(original: THREE.Object3D) {
 }
 
 /**
- * 3D café scene (`coffe_shop.glb`) adapted for The Rat:
- * - Poses and animates the rigged `obreroCafeteria` skeleton (`obreroTorso`, `obreroCabeza`,
- *   arms, and forearms) with relaxed posture, light typing during `calma`, and a subtle surprise
- *   reaction on alert.
- * - Replaces blocky furniture with rounded beveled cushions, tabletop, mug/saucer, wireless mouse,
- *   and soft contact shadows.
- * - Hides `obreroCafeteria`, `cojinObrero`, and `grupoSillon` when zooming into the laptop.
+ * 3D café scene (`coffe_shop.glb`) paired with the Blender-rigged worker (`obrero.glb`) for The Rat:
+ * - Poses `obreroClavicula*`, `obreroBrazo*`, `obreroAntebrazo*`, `obreroMano*`, `obreroTorso`,
+ *   and `obreroCabeza` so the shoulders drop smoothly and both palms face down over the laptop keys.
+ * - Animates subtle breathing, light typing during `calma`, and a surprised pause on alert.
+ * - Hides the worker, back cushion, and `grupoSillon` when zooming into the laptop.
  */
 export default function ModeloCafeteriaRata({ escena }: ConEscenaTrampa) {
-  const { scene } = useGLTF(MODELO_CAFETERIA, false);
+  const { scene: escenaCafeOriginal } = useGLTF(MODELO_CAFETERIA, false);
+  const { scene: escenaObreroOriginal } = useGLTF(MODELO_OBRERO, false);
   const grupo = useRef<THREE.Group>(null);
+  const grupoObrero = useRef<THREE.Group>(null);
   const grupoSillon = useRef<THREE.Group>(null);
   const grupoAlertas = useRef<THREE.Group>(null);
   const refsAlertas = useRef<(THREE.Group | null)[]>([]);
-  const obreroRef = useRef<THREE.Object3D | null>(null);
   const cojinRef = useRef<THREE.Object3D | null>(null);
   const giro = useRef(new THREE.Quaternion());
   const euler = useRef(new THREE.Euler());
@@ -148,39 +152,48 @@ export default function ModeloCafeteriaRata({ escena }: ConEscenaTrampa) {
     [],
   );
 
+  const escenaCafeteria = useMemo(
+    () => clonarEscenaMate(escenaCafeOriginal),
+    [escenaCafeOriginal],
+  );
+
   const rig = useMemo(() => {
-    const escenaClonada = clonarCafeteriaMate(scene);
+    const escenaObrero = clonarEscenaMate(escenaObreroOriginal);
     const buscar = (nombre: string) => {
-      const objeto = escenaClonada.getObjectByName(nombre);
+      const objeto = escenaObrero.getObjectByName(nombre);
       return objeto ? { objeto, base: objeto.quaternion.clone() } : null;
     };
 
     return {
-      escenaClonada,
+      escenaObrero,
       torso: buscar("obreroTorso"),
       cabeza: buscar("obreroCabeza"),
+      claviculaL: buscar("obreroClaviculaL"),
       brazoL: buscar("obreroBrazoL"),
       antebrazoL: buscar("obreroAntebrazoL"),
+      manoL: buscar("obreroManoL"),
+      claviculaR: buscar("obreroClaviculaR"),
       brazoR: buscar("obreroBrazoR"),
       antebrazoR: buscar("obreroAntebrazoR"),
+      manoR: buscar("obreroManoR"),
     };
-  }, [scene]);
+  }, [escenaObreroOriginal]);
 
   useEffect(() => {
-    obreroRef.current = rig.escenaClonada.getObjectByName("obreroCafeteria") ?? null;
-    cojinRef.current = rig.escenaClonada.getObjectByName("cojinObrero") ?? null;
+    cojinRef.current = escenaCafeteria.getObjectByName("cojinObrero") ?? null;
 
     return () => {
-      obreroRef.current = null;
       cojinRef.current = null;
       Object.values(geometrias).forEach((g) => g.dispose());
-      rig.escenaClonada.traverse((objeto) => {
-        if (!(objeto instanceof THREE.Mesh)) return;
-        const lista = Array.isArray(objeto.material) ? objeto.material : [objeto.material];
-        lista.forEach((m) => m.dispose());
+      [escenaCafeteria, rig.escenaObrero].forEach((raiz) => {
+        raiz.traverse((objeto) => {
+          if (!(objeto instanceof THREE.Mesh)) return;
+          const lista = Array.isArray(objeto.material) ? objeto.material : [objeto.material];
+          lista.forEach((m) => m.dispose());
+        });
       });
     };
-  }, [rig, geometrias]);
+  }, [escenaCafeteria, rig, geometrias]);
 
   useFrame(({ clock }, delta) => {
     const { sinMovimiento, estaticaAvance, camaraAvance, fase, reaccion, alertaPulso } =
@@ -190,8 +203,8 @@ export default function ModeloCafeteriaRata({ escena }: ConEscenaTrampa) {
     if (!visible) return;
 
     const mostrarObrero = camaraAvance < 1.32;
-    if (obreroRef.current && obreroRef.current.visible !== mostrarObrero) {
-      obreroRef.current.visible = mostrarObrero;
+    if (grupoObrero.current && grupoObrero.current.visible !== mostrarObrero) {
+      grupoObrero.current.visible = mostrarObrero;
     }
     if (cojinRef.current && cojinRef.current.visible !== mostrarObrero) {
       cojinRef.current.visible = mostrarObrero;
@@ -213,60 +226,59 @@ export default function ModeloCafeteriaRata({ escena }: ConEscenaTrampa) {
       : THREE.MathUtils.damp(mezclaSorpresa.current, metaSorpresa, 5.2, delta);
 
     const s = mezclaSorpresa.current;
-    const sobresalto = sinMovimiento ? 0 : alertaPulso * 0.06;
+    const sobresalto = sinMovimiento ? 0 : alertaPulso * 0.055;
     const respiracion = sinMovimiento ? 0 : Math.sin(t * 1.45) * 0.012;
     const tecleando = !sinMovimiento && fase === "calma";
 
-    // Relaxed forward lean while typing; straightens and pulls back slightly on alert.
-    if (rig.torso) {
-      const inclX = THREE.MathUtils.lerp(-0.075, 0.035, s) + sobresalto + respiracion;
-      euler.current.set(inclX, 0, 0, "YXZ");
-      rig.torso.objeto.quaternion
-        .copy(rig.torso.base)
+    const aplicar = (
+      hueso: { objeto: THREE.Object3D; base: THREE.Quaternion } | null,
+      rx: number,
+      ry: number,
+      rz: number,
+    ) => {
+      if (!hueso) return;
+      // Three.js ZXY matches Blender YXZ (Y pronation first, X pitch, Z inward swing).
+      euler.current.set(rx, ry, rz, "ZXY");
+      hueso.objeto.quaternion
+        .copy(hueso.base)
         .multiply(giro.current.setFromEuler(euler.current));
-    }
+    };
 
-    // Head looks gently down at the laptop screen, then lifts directly toward the pop-up warning.
-    if (rig.cabeza) {
-      const cabeceo = THREE.MathUtils.lerp(-0.16, -0.05, s) + (sinMovimiento ? 0 : Math.sin(t * 0.9) * 0.02);
-      const giroMirada = sinMovimiento ? 0 : Math.sin(t * 0.55) * 0.035 * (1 - s * 0.65);
-      euler.current.set(cabeceo, giroMirada, 0, "YXZ");
-      rig.cabeza.objeto.quaternion
-        .copy(rig.cabeza.base)
-        .multiply(giro.current.setFromEuler(euler.current));
-    }
+    // Gentle forward lean while typing; straightens slightly on alert.
+    aplicar(rig.torso, THREE.MathUtils.lerp(-0.15, -0.04, s) + sobresalto + respiracion, 0, 0);
 
-    // Natural dropped shoulders and inward-angled forearms resting near keyboard and wireless mouse.
-    const golpeIzq = tecleando ? Math.max(0, Math.sin(t * TECLEO.rapidez)) * TECLEO.fuerza : 0;
-    const golpeDer = tecleando
-      ? Math.max(0, Math.sin(t * (TECLEO.rapidez + 2.1) + 1.9)) * TECLEO.fuerza
-      : 0;
-    const levantaManos = s * 0.11 + sobresalto * 0.9;
+    // Head looks down toward the laptop screen, then lifts slightly toward the warning pop-up.
+    const cabeceo =
+      THREE.MathUtils.lerp(-0.18, -0.06, s) + (sinMovimiento ? 0 : Math.sin(t * 0.9) * 0.018);
+    const giroMirada = sinMovimiento ? 0 : Math.sin(t * 0.55) * 0.03 * (1 - s * 0.65);
+    aplicar(rig.cabeza, cabeceo, giroMirada, 0);
 
-    if (rig.brazoL) {
-      euler.current.set(-0.44 + s * 0.05, 0.18, -0.06, "YXZ");
-      rig.brazoL.objeto.quaternion
-        .copy(rig.brazoL.base)
-        .multiply(giro.current.setFromEuler(euler.current));
-    }
-    if (rig.antebrazoL) {
-      euler.current.set(-0.14 + levantaManos + golpeIzq, 0.44 - s * 0.06, 0, "YXZ");
-      rig.antebrazoL.objeto.quaternion
-        .copy(rig.antebrazoL.base)
-        .multiply(giro.current.setFromEuler(euler.current));
-    }
-    if (rig.brazoR) {
-      euler.current.set(-0.4 + s * 0.05, -0.16, 0.06, "YXZ");
-      rig.brazoR.objeto.quaternion
-        .copy(rig.brazoR.base)
-        .multiply(giro.current.setFromEuler(euler.current));
-    }
-    if (rig.antebrazoR) {
-      euler.current.set(-0.12 + levantaManos + golpeDer, -0.36 + s * 0.06, 0, "YXZ");
-      rig.antebrazoR.objeto.quaternion
-        .copy(rig.antebrazoR.base)
-        .multiply(giro.current.setFromEuler(euler.current));
-    }
+    // Alternating key taps during `calma`; both hands pause and lift gently on alert.
+    const pulsoIzq = tecleando ? Math.max(0, Math.sin(t * TECLEO.rapidez)) : 0;
+    const pulsoDer = tecleando ? Math.max(0, Math.sin(t * (TECLEO.rapidez + 2.1) + 1.9)) : 0;
+    const levanta = s * 0.13 + sobresalto * 0.8;
+
+    // Left arm (-X): relaxed dropped clavicle, bent elbow, pronated forearm & downward palm over keys.
+    aplicar(rig.claviculaL, -0.17 + s * 0.03, 0, -0.08);
+    aplicar(rig.brazoL, -0.16 + s * 0.04, 0, -0.04);
+    aplicar(
+      rig.antebrazoL,
+      -0.49 + levanta + pulsoIzq * TECLEO.fuerzaAntebrazo,
+      0.8,
+      -0.24 + s * 0.04,
+    );
+    aplicar(rig.manoL, 0.46 - pulsoIzq * TECLEO.fuerzaMano + s * 0.06, 0.76, 0.06);
+
+    // Right arm (+X): symmetric relaxed posture with downward palm over the right keyboard half.
+    aplicar(rig.claviculaR, -0.21 + s * 0.03, 0, 0.08);
+    aplicar(rig.brazoR, -0.16 + s * 0.04, 0, 0.04);
+    aplicar(
+      rig.antebrazoR,
+      -0.61 + levanta + pulsoDer * TECLEO.fuerzaAntebrazo,
+      -0.8,
+      0.18 - s * 0.04,
+    );
+    aplicar(rig.manoR, 0.56 - pulsoDer * TECLEO.fuerzaMano + s * 0.06, -0.76, -0.06);
 
     const alertasActivas =
       fase === "alerta" || fase === "viajeHombro" || fase === "hombro" || fase === "viajeZoom";
@@ -303,13 +315,18 @@ export default function ModeloCafeteriaRata({ escena }: ConEscenaTrampa) {
 
   return (
     <group ref={grupo}>
-      {/* Original café aligned to the worker facing -Z */}
+      {/* Original café aligned to the seating corner facing -Z */}
       <group rotation-y={GIRO_OBRERO_Y}>
-        <primitive object={rig.escenaClonada} position={DESPLAZAMIENTO_OBRERO} />
+        <primitive object={escenaCafeteria} position={DESPLAZAMIENTO_OBRERO} />
+      </group>
+
+      {/* Dedicated Blender-rigged worker seated behind the wooden table and laptop */}
+      <group ref={grupoObrero} position={POSICION_OBRERO}>
+        <primitive object={rig.escenaObrero} />
       </group>
 
       {/* Rounded low-poly blue armchair with contoured cushions, tilted backrest, and contact shadow */}
-      <group ref={grupoSillon} position={[-0.04, 0, 0.26]}>
+      <group ref={grupoSillon} position={[-0.04, 0, 0.04]}>
         <mesh position={[0, -2.125, 0.04]} rotation-x={-Math.PI / 2} scale={[1.15, 0.88, 1]}>
           <circleGeometry args={[0.96, 24]} />
           <meshBasicMaterial color="#0F0A07" transparent opacity={0.34} depthWrite={false} />

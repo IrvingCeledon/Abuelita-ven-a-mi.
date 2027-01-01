@@ -1,7 +1,8 @@
 "use client";
 
-import { Suspense, useRef, type RefObject } from "react";
+import { Suspense, useEffect, useRef, type RefObject } from "react";
 import { Canvas, useFrame } from "@react-three/fiber";
+import { useGLTF } from "@react-three/drei";
 import * as THREE from "three";
 import { ORDEN, suavizar } from "@/components/escenario/medidas";
 import type { AnimalId } from "@/datos/animales";
@@ -53,6 +54,13 @@ export default function EscenaTrampa({
   alCambiarFase,
 }: Props) {
   const posInicial = posicionCamaraInicial(animal);
+
+  // Selectively preload the dedicated worker GLB only when opening The Rat scenario.
+  useEffect(() => {
+    if (animal === "rata") {
+      useGLTF.preload("/modelos/obrero.glb", false);
+    }
+  }, [animal]);
 
   return (
     <Canvas
