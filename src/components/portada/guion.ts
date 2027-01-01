@@ -76,5 +76,7 @@ export type Viaje = {
   /** En qué parte del guion vamos, ya suavizado. Es -1 hasta el primer cuadro. */
   avance: number;
   sinMovimiento: boolean;
+  /** True while an animal detail or trap is open, keeping the scene pinned in the museum. */
+  bloqueado: boolean;
 };
 export type ConViaje = { viaje: RefObject<Viaje> };
