@@ -222,7 +222,6 @@ export default function Telefono3D({ escena, animal, vistaPrevia, capasPantalla 
     const {
       sinMovimiento,
       nivelActual,
-      pulsoError,
       alertaPulso,
       estaticaAvance,
       camaraAvance,
@@ -250,9 +249,8 @@ export default function Telefono3D({ escena, animal, vistaPrevia, capasPantalla 
     }
 
     const t = sinMovimiento ? 0 : clock.elapsedTime;
-    const vibracion = sinMovimiento
-      ? 0
-      : Math.sin(t * 48) * Math.max(pulsoError * 0.014, alertaPulso * 0.02);
+    // Gentle vibration only for the initial incoming message alert; never shake on user errors.
+    const vibracion = sinMovimiento ? 0 : Math.sin(t * 28) * alertaPulso * 0.008;
 
     if (grupo.current) {
       const vaivenY = sinMovimiento ? 0 : Math.sin(t * 1.45) * 0.006;

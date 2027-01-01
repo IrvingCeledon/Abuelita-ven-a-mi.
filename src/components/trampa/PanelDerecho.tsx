@@ -2,17 +2,9 @@
 
 import Boton from "@/components/base/Boton";
 import type { ConversacionTrampa } from "@/datos/mensajes";
-import type { RedSocial, ResultadoCompartir } from "./compartirResultado";
 import type { InfoEstadoAlerta } from "./estadoTrampa";
 import type { EstadoJuego, EstadoPaso, Retroalimentacion } from "./useJuegoTrampa";
 import estilos from "./trampa.module.css";
-
-const REDES_COMPARTIR: readonly { id: RedSocial; etiqueta: string }[] = [
-  { id: "whatsapp", etiqueta: "WhatsApp" },
-  { id: "instagram", etiqueta: "Instagram" },
-  { id: "facebook", etiqueta: "Facebook" },
-  { id: "x", etiqueta: "X" },
-];
 
 type Props = {
   nombreAnimal: string;
@@ -25,22 +17,16 @@ type Props = {
   visible: boolean;
   pausado: boolean;
   modo?: "3d" | "plano";
-  mostrarCompartir: boolean;
-  compartiendo: boolean;
-  avisoCompartir: ResultadoCompartir | null;
   refAncla?: (nodo: HTMLDivElement | null) => void;
   alPedirPista: () => void;
   alJugarDeNuevo: () => void;
   alTerminar: () => void;
-  alAlternarCompartir: () => void;
-  alCopiarCaptura: () => void;
-  alGuardarCaptura: () => void;
-  alCompartirEnRed: (red: RedSocial) => void;
+  alCompartir?: () => void;
 };
 
 /**
- * Panel lateral (o inferior en modo 2D) con el estado de alerta, las tres señales de la estafa,
- * la retroalimentación paso a paso y los controles para pistas, reinicio y compartir.
+ * Side panel (or stacked panel in 2D mode) showing the three scam red flags,
+ * step-by-step feedback, and controls for hints, replay, or optional sharing.
  */
 export default function PanelDerecho({
   nombreAnimal,
@@ -53,20 +39,14 @@ export default function PanelDerecho({
   visible,
   pausado,
   modo = "3d",
-  mostrarCompartir,
-  compartiendo,
-  avisoCompartir,
   refAncla,
   alPedirPista,
   alJugarDeNuevo,
   alTerminar,
-  alAlternarCompartir,
-  alCopiarCaptura,
-  alGuardarCaptura,
-  alCompartirEnRed,
+  alCompartir,
 }: Props) {
   const terminado = estadoJuego !== "jugando";
-  const instruccionActual =
+  const currentInstruction =
     estadoJuego === "ganado"
       ? "The scammer was stopped."
       : estadoJuego === "completado_con_alerta"
@@ -85,7 +65,7 @@ export default function PanelDerecho({
       <h2 id="animal-elegido" className={estilos.titulo}>
         {nombreAnimal}
       </h2>
-      <p className={estilos.instruccion}>{instruccionActual}</p>
+      <p className={estilos.instruccion}>{currentInstruction}</p>
 
       <p className="sr-only" aria-live="polite">
         {`Status: ${alertaActual.etiqueta}.`}
@@ -94,28 +74,26 @@ export default function PanelDerecho({
       <ol className={estilos.listaTrampas} aria-label="Conversation sections">
         {conversacion.pasos.map((paso, i) => {
           const estado = estadosTrampa[paso.id] ?? "pendiente";
-          const esActual = !terminado && i === pasoIndice;
-          const reveladaAlFinal = terminado && estado === "pendiente";
-          const icono =
+          const isCurrent = !terminado && i === pasoIndice;
+          const revealedAtEnd = terminado && estado === "pendiente";
+          const icon =
             estado === "jaque"
               ? "★"
               : estado === "pass"
                 ? "✓"
-                : estado === "death"
-                  ? "✕"
-                  : estado === "fail"
-                    ? "!"
-                    : i + 1;
-          const etiqueta =
+                : estado === "death" || estado === "fail"
+                  ? "!"
+                  : i + 1;
+          const statusLabel =
             estado === "jaque"
-              ? "Checkmate"
+              ? "Red flag spotted"
               : estado === "pass"
-                ? "Passed"
+                ? "Good reply"
                 : estado === "death"
-                  ? "Reviewed"
+                  ? "Paused to review"
                   : estado === "fail"
-                    ? "Missed"
-                    : reveladaAlFinal
+                    ? "Risky reply"
+                    : revealedAtEnd
                       ? "Red flag"
                       : "";
           return (
@@ -123,16 +101,16 @@ export default function PanelDerecho({
               key={paso.id}
               className={estilos.itemTrampa}
               data-estado={estado}
-              data-actual={esActual}
-              data-revelada={reveladaAlFinal}
+              data-actual={isCurrent}
+              data-revelada={revealedAtEnd}
             >
               <span className={estilos.iconoTrampa} aria-hidden="true">
-                {icono}
+                {icon}
               </span>
               <span className={estilos.nombreTrampa}>
                 {!terminado && estado === "pendiente" ? `Section ${i + 1}` : paso.senal}
               </span>
-              {etiqueta && <span className={estilos.etiquetaEstado}>{etiqueta}</span>}
+              {statusLabel && <span className={estilos.etiquetaEstado}>{statusLabel}</span>}
             </li>
           );
         })}
@@ -160,7 +138,7 @@ export default function PanelDerecho({
       <div className={estilos.controles}>
         {terminado ? (
           <>
-            <Boton onClick={alAlternarCompartir}>Show it to someone</Boton>
+            {alCompartir && <Boton onClick={alCompartir}>Show it to someone</Boton>}
             <button type="button" className={estilos.botonSecundario} onClick={alJugarDeNuevo}>
               {estadoJuego === "completado_con_alerta" ? "Try again" : "Play again"}
             </button>
@@ -179,59 +157,6 @@ export default function PanelDerecho({
           </button>
         )}
       </div>
-
-      {terminado && mostrarCompartir && (
-        <div className={estilos.cajaCompartir}>
-          <p className={estilos.compartirTitulo}>Share your result</p>
-          <div className={estilos.compartirBotones}>
-            <button
-              type="button"
-              className={estilos.botonCopiar}
-              disabled={compartiendo}
-              onClick={alCopiarCaptura}
-            >
-              Copy to clipboard
-            </button>
-            <button
-              type="button"
-              className={estilos.botonRed}
-              disabled={compartiendo}
-              onClick={alGuardarCaptura}
-            >
-              Save image
-            </button>
-            {REDES_COMPARTIR.map((red) => (
-              <button
-                key={red.id}
-                type="button"
-                className={estilos.botonRed}
-                disabled={compartiendo}
-                onClick={() => alCompartirEnRed(red.id)}
-              >
-                {red.etiqueta}
-              </button>
-            ))}
-          </div>
-          {avisoCompartir && (
-            <p className={estilos.estadoCompartir} aria-live="polite">
-              <span>{avisoCompartir.mensaje}</span>
-              {avisoCompartir.enlaceAlternativo && (
-                <>
-                  {" "}
-                  <a
-                    href={avisoCompartir.enlaceAlternativo.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className={estilos.enlaceCompartir}
-                  >
-                    {avisoCompartir.enlaceAlternativo.etiqueta}
-                  </a>
-                </>
-              )}
-            </p>
-          )}
-        </div>
-      )}
     </div>
   );
 }

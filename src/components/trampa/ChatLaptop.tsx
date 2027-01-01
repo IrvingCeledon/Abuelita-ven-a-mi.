@@ -95,7 +95,7 @@ export default function ChatLaptop({
           type="button"
           className={estilos.botonFuente}
           aria-pressed={textoGrande}
-          aria-label={textoGrande ? "Use standard text size" : "Increase text size to 20px"}
+          aria-label={textoGrande ? "Use standard text size" : "Increase text size"}
           onClick={alCambiarTextoGrande}
         >
           {textoGrande ? "A−" : "A+"}
@@ -148,7 +148,7 @@ export default function ChatLaptop({
               <p className={estilos.burbujaTexto}>{mensaje.texto}</p>
               <div className={estilos.burbujaPie}>
                 {mensaje.resultado === "jaque" && (
-                  <span className={estilos.etiquetaAcierto}>★ Checkmate!</span>
+                  <span className={estilos.etiquetaAcierto}>★ Red flag spotted</span>
                 )}
                 {mensaje.resultado === "pass" && (
                   <span className={estilos.etiquetaProgreso}>✓ Good reply</span>
@@ -157,7 +157,7 @@ export default function ChatLaptop({
                   <span className={estilos.etiquetaError}>! Risky reply</span>
                 )}
                 {mensaje.resultado === "death" && (
-                  <span className={estilos.etiquetaError}>✕ Fatal mistake</span>
+                  <span className={estilos.etiquetaError}>! Paused to review</span>
                 )}
                 {mensaje.hora && <span className={estilos.hora}>{mensaje.hora}</span>}
               </div>
@@ -181,7 +181,7 @@ export default function ChatLaptop({
         {terminado ? (
           <p className={estilos.chatTerminado} data-resultado={estadoJuego}>
             {estadoJuego === "ganado"
-              ? "Thread closed · Scammer stopped"
+              ? "Thread closed · You stayed safe"
               : "Simulation finished · Review the red flags"}
           </p>
         ) : (

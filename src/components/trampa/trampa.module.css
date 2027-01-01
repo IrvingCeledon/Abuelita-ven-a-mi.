@@ -1,15 +1,12 @@
 /* ---------- Capa 3D de fondo (portaleada a Detalle o en /trampa) ---------- */
 
-/*
- * Velocidad de los contornos intermitentes de amenaza en las opciones y en la sección activa.
- * Menor duración = parpadeo más rápido; mayor duración = más lento y calmado.
- */
+/* Calm synchronized border-pulse durations across the four active alert levels. */
 .escenaFondo,
 .panel {
-  --vel-contorno-seguro: 5s;
-  --vel-contorno-cautela: 3.25s;
-  --vel-contorno-duda: 2.75s;
-  --vel-contorno-peligro: 2s;
+  --vel-contorno-seguro: 4.5s;
+  --vel-contorno-cautela: 4s;
+  --vel-contorno-duda: 3.5s;
+  --vel-contorno-peligro: 3s;
 }
 
 .escenaFondo {
@@ -58,7 +55,8 @@
   transition: opacity 0.45s var(--salida);
 }
 
-.escenaFondo[data-respaldo-volver="true"] .respaldoVolver {
+.escenaFondo[data-respaldo-volver="true"] .respaldoVolver,
+.escenaPlana[data-respaldo-volver="true"] .respaldoVolver {
   opacity: 0.94;
 }
 
@@ -438,11 +436,11 @@
 }
 
 .panel[data-alerta="duda"] .itemTrampa[data-actual="true"] {
-  animation: contornoDuda var(--vel-contorno-duda) linear infinite;
+  animation: contornoDuda var(--vel-contorno-duda) ease-in-out infinite;
 }
 
 .panel[data-alerta="peligro"] .itemTrampa[data-actual="true"] {
-  animation: contornoPeligro var(--vel-contorno-peligro) linear infinite;
+  animation: contornoPeligro var(--vel-contorno-peligro) ease-in-out infinite;
 }
 
 .itemTrampa[data-estado="pass"],
@@ -487,10 +485,17 @@
   color: var(--negro);
 }
 
+/* AA-compliant coral/crimson icon tones on both light Safe and dark alert panels. */
 .itemTrampa[data-estado="fail"] .iconoTrampa,
 .itemTrampa[data-estado="death"] .iconoTrampa {
-  border-color: #f26b5b;
-  color: #f26b5b;
+  border-color: #a62b20;
+  color: #a62b20;
+}
+
+.panel[data-tono="oscuro"] .itemTrampa[data-estado="fail"] .iconoTrampa,
+.panel[data-tono="oscuro"] .itemTrampa[data-estado="death"] .iconoTrampa {
+  border-color: #ffaa9c;
+  color: #ffaa9c;
 }
 
 .etiquetaEstado {
@@ -641,102 +646,11 @@
   }
 }
 
-.cajaCompartir {
-  margin-top: 0.95rem;
-  padding: 0.95rem 1.05rem;
-  border: 2px solid var(--linea);
-  border-radius: 12px;
-  background: var(--caja);
-}
-
-.compartirTitulo {
-  margin-bottom: 0.65rem;
-  font-size: var(--letra-chica);
-  font-weight: 800;
-}
-
-.compartirBotones {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.55rem;
-}
-
-.botonRed {
-  padding: 0.55rem 1rem;
-  border: 1.5px solid var(--tinta);
-  border-radius: 99rem;
-  background: transparent;
-  color: var(--tinta);
-  font-size: 1rem;
-  font-weight: 700;
-  transition:
-    background-color 0.2s var(--salida),
-    color 0.2s var(--salida),
-    opacity 0.2s var(--salida);
-}
-
-.botonCopiar {
-  padding: 0.55rem 1.15rem;
-  border: 1.5px solid transparent;
-  border-radius: 99rem;
-  background: var(--negro);
-  color: var(--crema);
-  font-size: 1rem;
-  font-weight: 700;
-  transition:
-    opacity 0.2s var(--salida),
-    transform 0.2s var(--salida);
-}
-
-.panel[data-tono="oscuro"] .botonCopiar {
-  background: var(--lima);
-  color: var(--negro);
-}
-
-.botonRed:disabled,
-.botonCopiar:disabled {
-  cursor: wait;
-  opacity: 0.6;
-}
-
-@media (hover: hover) {
-  .botonRed:not(:disabled):hover {
-    background: var(--tinta);
-    color: var(--crema);
-  }
-
-  .panel[data-tono="oscuro"] .botonRed:not(:disabled):hover {
-    color: var(--negro);
-  }
-
-  .botonCopiar:not(:disabled):hover {
-    opacity: 0.88;
-  }
-}
-
-.estadoCompartir {
-  margin-top: 0.65rem;
-  font-size: 1rem;
-  font-weight: 700;
-  line-height: 1.4;
-}
-
-.enlaceCompartir {
-  color: var(--tinta);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
-.enlaceCompartir:focus-visible {
-  outline: 3px solid var(--foco);
-  outline-offset: 3px;
-}
-
-/* ---------- Pantalla del teléfono 3D (420 × 780 px proyectados en `mobil.glb`) ---------- */
+/* ---------- Phone chat screen (fixed 420x780 in 3D, fluid >=20px in 2D) ---------- */
 
 .telefonoPantalla {
-  --tam-chat: 16px;
-  --tam-opcion: 15px;
+  --tam-chat: 17.5px;
+  --tam-opcion: 16.5px;
 
   position: relative;
   display: flex;
@@ -755,19 +669,24 @@
 }
 
 .telefonoPantalla[data-modo="plano"] {
-  --tam-chat: 17px;
-  --tam-opcion: 16px;
+  --tam-chat: 20px;
+  --tam-opcion: 20px;
 
   width: 100%;
-  max-width: 28rem;
-  min-height: 32rem;
-  max-height: 82svh;
+  max-width: 30rem;
+  min-height: 30rem;
   border: 2px solid rgba(251, 243, 230, 0.18);
   box-shadow: none;
 }
 
+.telefonoPantalla[data-modo="plano"][data-grande="true"] {
+  --tam-chat: 24px;
+  --tam-opcion: 23px;
+}
+
 .telefonoPantalla[data-modo="plano"] .hilo {
   min-height: 12rem;
+  max-height: 24rem;
 }
 
 .telefonoPantalla[data-modo="plano"] .bandejaOpciones[data-visible="true"] {
@@ -775,7 +694,7 @@
   overflow-y: visible;
 }
 
-.telefonoPantalla[data-grande="true"] {
+.telefonoPantalla[data-modo="3d"][data-grande="true"] {
   --tam-chat: 20px;
   --tam-opcion: 20px;
 }
@@ -922,7 +841,7 @@
 .burbuja[data-autor="usuario"][data-resultado="fail"],
 .burbuja[data-autor="usuario"][data-resultado="death"] {
   background: #4e2418;
-  border: 1.5px dashed #f26b5b;
+  border: 1.5px dashed #ffaa9c;
   color: var(--crema);
 }
 
@@ -974,9 +893,9 @@
 }
 
 .bandejaOpciones {
-  max-height: 49%;
+  max-height: 56%;
   overflow-y: auto;
-  padding: 11px 14px 14px;
+  padding: 10px 13px 12px;
   border-top: 1px solid rgba(251, 243, 230, 0.14);
   background: #1f1915;
   scrollbar-width: thin;
@@ -1011,7 +930,7 @@
 .listaOpciones {
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 6px;
 }
 
 .opcionBoton {
@@ -1021,7 +940,7 @@
   align-items: center;
   gap: 8px;
   width: 100%;
-  padding: 9px 12px;
+  padding: 8px 12px;
   border: 2px solid rgba(251, 243, 230, 0.2);
   border-radius: 12px;
   background: #2b231d;
@@ -1037,13 +956,7 @@
     transform 0.15s var(--salida);
 }
 
-/*
- * Contornos intermitentes según el nivel de amenaza (sin barra literal):
- * - Seguro:   verde suave, aparece de vez en cuando con calma.
- * - Cautela:  ámbar moderado, pulso intermitente constante.
- * - Duda:     naranja tenso, destellos desiguales más seguidos.
- * - Peligro:  rojo carmesí agresivo, parpadeo errático (respetando <= 2.5 Hz).
- */
+/* Synchronized, calm border pulse keyed to the current alert level. */
 .telefonoPantalla[data-alerta="seguro"] .opcionBoton {
   animation: contornoSeguro var(--vel-contorno-seguro) ease-in-out infinite;
 }
@@ -1053,70 +966,24 @@
 }
 
 .telefonoPantalla[data-alerta="duda"] .opcionBoton {
-  animation: contornoDuda var(--vel-contorno-duda) linear infinite;
+  animation: contornoDuda var(--vel-contorno-duda) ease-in-out infinite;
 }
 
 .telefonoPantalla[data-alerta="peligro"] .opcionBoton {
-  animation: contornoPeligro var(--vel-contorno-peligro) linear infinite;
-}
-
-.telefonoPantalla[data-alerta="seguro"] .opcionBoton:nth-child(2) {
-  animation-delay: 1.3s;
-}
-.telefonoPantalla[data-alerta="seguro"] .opcionBoton:nth-child(3) {
-  animation-delay: 2.7s;
-}
-.telefonoPantalla[data-alerta="seguro"] .opcionBoton:nth-child(4) {
-  animation-delay: 4s;
-}
-
-.telefonoPantalla[data-alerta="cautela"] .opcionBoton:nth-child(2) {
-  animation-delay: 0.75s;
-}
-.telefonoPantalla[data-alerta="cautela"] .opcionBoton:nth-child(3) {
-  animation-delay: 1.55s;
-}
-.telefonoPantalla[data-alerta="cautela"] .opcionBoton:nth-child(4) {
-  animation-delay: 2.3s;
-}
-
-.telefonoPantalla[data-alerta="duda"] .opcionBoton:nth-child(2) {
-  animation-duration: 1.85s;
-  animation-delay: 0.42s;
-}
-.telefonoPantalla[data-alerta="duda"] .opcionBoton:nth-child(3) {
-  animation-duration: 2.35s;
-  animation-delay: 0.95s;
-}
-.telefonoPantalla[data-alerta="duda"] .opcionBoton:nth-child(4) {
-  animation-duration: 1.7s;
-  animation-delay: 1.3s;
-}
-
-.telefonoPantalla[data-alerta="peligro"] .opcionBoton:nth-child(2) {
-  animation-duration: 1.15s;
-  animation-delay: 0.25s;
-}
-.telefonoPantalla[data-alerta="peligro"] .opcionBoton:nth-child(3) {
-  animation-duration: 1.55s;
-  animation-delay: 0.65s;
-}
-.telefonoPantalla[data-alerta="peligro"] .opcionBoton:nth-child(4) {
-  animation-duration: 1.25s;
-  animation-delay: 0.9s;
+  animation: contornoPeligro var(--vel-contorno-peligro) ease-in-out infinite;
 }
 
 .telefonoPantalla[data-alerta="estafado"] .chatTerminado,
 .laptopPantalla[data-alerta="estafado"] .chatTerminado {
-  border: 2px solid #f24464;
-  box-shadow: 0 0 12px rgba(242, 68, 100, 0.45);
+  border: 2px solid #ffaa9c;
+  box-shadow: 0 0 10px rgba(255, 170, 156, 0.3);
 }
 
-/* ---------- Pantalla de la laptop 3D (600 × 460 px proyectados en `Laptop3D`) ---------- */
+/* ---------- Laptop chat screen (fixed 600x460 in 3D, fluid >=20px in 2D) ---------- */
 
 .laptopPantalla {
-  --tam-chat: 14.5px;
-  --tam-opcion: 13.5px;
+  --tam-chat: 15.5px;
+  --tam-opcion: 15px;
 
   position: relative;
   display: flex;
@@ -1135,19 +1002,24 @@
 }
 
 .laptopPantalla[data-modo="plano"] {
-  --tam-chat: 16px;
-  --tam-opcion: 15px;
+  --tam-chat: 20px;
+  --tam-opcion: 20px;
 
   width: 100%;
   max-width: 38rem;
   min-height: 30rem;
-  max-height: 82svh;
   border: 2px solid rgba(251, 243, 230, 0.2);
   box-shadow: none;
 }
 
+.laptopPantalla[data-modo="plano"][data-grande="true"] {
+  --tam-chat: 24px;
+  --tam-opcion: 23px;
+}
+
 .laptopPantalla[data-modo="plano"] .laptopHilo {
   min-height: 11rem;
+  max-height: 22rem;
 }
 
 .laptopPantalla[data-modo="plano"] .laptopBandeja[data-visible="true"] {
@@ -1159,7 +1031,7 @@
   flex-wrap: wrap;
 }
 
-.laptopPantalla[data-grande="true"] {
+.laptopPantalla[data-modo="3d"][data-grande="true"] {
   --tam-chat: 20px;
   --tam-opcion: 20px;
 }
@@ -1306,9 +1178,9 @@
 }
 
 .laptopBandeja {
-  max-height: 52%;
+  max-height: 58%;
   overflow-y: auto;
-  padding: 8px 12px 10px;
+  padding: 7px 11px 9px;
   border-top: 1px solid rgba(251, 243, 230, 0.14);
   background: #181e28;
   scrollbar-width: thin;
@@ -1335,11 +1207,11 @@
 .laptopListaOpciones {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 5px;
 }
 
 .laptopPantalla .opcionBoton {
-  padding: 7px 11px;
+  padding: 6px 10px;
   border-radius: 10px;
   background: #232c3a;
 }
@@ -1360,57 +1232,11 @@
 }
 
 .laptopPantalla[data-alerta="duda"] .opcionBoton {
-  animation: contornoDuda var(--vel-contorno-duda) linear infinite;
+  animation: contornoDuda var(--vel-contorno-duda) ease-in-out infinite;
 }
 
 .laptopPantalla[data-alerta="peligro"] .opcionBoton {
-  animation: contornoPeligro var(--vel-contorno-peligro) linear infinite;
-}
-
-.laptopPantalla[data-alerta="seguro"] .opcionBoton:nth-child(2) {
-  animation-delay: 1.3s;
-}
-.laptopPantalla[data-alerta="seguro"] .opcionBoton:nth-child(3) {
-  animation-delay: 2.7s;
-}
-.laptopPantalla[data-alerta="seguro"] .opcionBoton:nth-child(4) {
-  animation-delay: 4s;
-}
-
-.laptopPantalla[data-alerta="cautela"] .opcionBoton:nth-child(2) {
-  animation-delay: 0.75s;
-}
-.laptopPantalla[data-alerta="cautela"] .opcionBoton:nth-child(3) {
-  animation-delay: 1.55s;
-}
-.laptopPantalla[data-alerta="cautela"] .opcionBoton:nth-child(4) {
-  animation-delay: 2.3s;
-}
-
-.laptopPantalla[data-alerta="duda"] .opcionBoton:nth-child(2) {
-  animation-duration: 1.85s;
-  animation-delay: 0.42s;
-}
-.laptopPantalla[data-alerta="duda"] .opcionBoton:nth-child(3) {
-  animation-duration: 2.35s;
-  animation-delay: 0.95s;
-}
-.laptopPantalla[data-alerta="duda"] .opcionBoton:nth-child(4) {
-  animation-duration: 1.7s;
-  animation-delay: 1.3s;
-}
-
-.laptopPantalla[data-alerta="peligro"] .opcionBoton:nth-child(2) {
-  animation-duration: 1.15s;
-  animation-delay: 0.25s;
-}
-.laptopPantalla[data-alerta="peligro"] .opcionBoton:nth-child(3) {
-  animation-duration: 1.55s;
-  animation-delay: 0.65s;
-}
-.laptopPantalla[data-alerta="peligro"] .opcionBoton:nth-child(4) {
-  animation-duration: 1.25s;
-  animation-delay: 0.9s;
+  animation: contornoPeligro var(--vel-contorno-peligro) ease-in-out infinite;
 }
 
 .opcionBoton:focus-visible {
@@ -1447,13 +1273,13 @@
   color: #f8dfa4;
 }
 
-/* ---------- Modo 2D fluido (`sin3D`) pensado para celular y `/message/[animal]` ---------- */
+/* ---------- Fluid 2D mode (`sin3D` or compact viewport) ---------- */
 
 .escenaPlana {
-  --vel-contorno-seguro: 5s;
-  --vel-contorno-cautela: 3.25s;
-  --vel-contorno-duda: 2.75s;
-  --vel-contorno-peligro: 2s;
+  --vel-contorno-seguro: 4.5s;
+  --vel-contorno-cautela: 4s;
+  --vel-contorno-duda: 3.5s;
+  --vel-contorno-peligro: 3s;
 
   min-height: 100svh;
   padding: clamp(1rem, 3vw, 2.25rem);
@@ -1461,9 +1287,65 @@
   color: var(--crema);
 }
 
+/* Portal inside Detalle covers the full viewport while keeping Detalle's Back button (z-index: 2) clickable. */
+.escenaPlana[data-en-detalle="true"] {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.escenaPlanaScroll {
+  height: 100%;
+  overflow-y: auto;
+  padding: 5.5rem clamp(1rem, 3vw, 2.25rem) 2rem;
+}
+
 .escenaPlana[data-tono="claro"] {
   background: #eaefd8;
   color: var(--negro);
+}
+
+.escenaPlana[data-alerta="cautela"] {
+  background: #4f2c14;
+}
+
+.escenaPlana[data-alerta="duda"] {
+  background: #3a1912;
+}
+
+.escenaPlana[data-alerta="peligro"] {
+  background: #290a0e;
+}
+
+.escenaPlana[data-alerta="estafado"] {
+  background: #120406;
+}
+
+.barraVolverPlano {
+  max-width: 72rem;
+  margin: 0 auto 1.25rem;
+}
+
+.volverPlano {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.65rem 1.15rem;
+  border-radius: 99rem;
+  background: color-mix(in srgb, var(--crema) 94%, transparent);
+  color: var(--negro);
+  font-size: var(--letra-chica);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.volverPlano:focus-visible {
+  outline: 3px solid var(--lima);
+  outline-offset: 3px;
 }
 
 .escenaPlanaContenido {
@@ -1663,74 +1545,49 @@
 
 @keyframes contornoSeguro {
   0%,
-  62%,
   100% {
     border-color: rgba(251, 243, 230, 0.2);
     box-shadow: 0 0 0 0 rgba(206, 242, 128, 0);
   }
-  78%,
-  86% {
-    border-color: rgba(206, 242, 128, 0.85);
-    box-shadow: 0 0 10px rgba(206, 242, 128, 0.28);
+  50% {
+    border-color: rgba(206, 242, 128, 0.8);
+    box-shadow: 0 0 9px rgba(206, 242, 128, 0.24);
   }
 }
 
 @keyframes contornoCautela {
   0%,
-  44%,
   100% {
     border-color: rgba(251, 243, 230, 0.22);
     box-shadow: 0 0 0 0 rgba(217, 170, 85, 0);
   }
-  65%,
-  78% {
-    border-color: rgba(217, 170, 85, 0.92);
-    box-shadow: 0 0 11px rgba(217, 170, 85, 0.34);
+  50% {
+    border-color: rgba(217, 170, 85, 0.88);
+    box-shadow: 0 0 10px rgba(217, 170, 85, 0.28);
   }
 }
 
 @keyframes contornoDuda {
   0%,
-  26%,
-  58%,
   100% {
-    border-color: rgba(251, 243, 230, 0.22);
+    border-color: rgba(251, 243, 230, 0.24);
     box-shadow: 0 0 0 0 rgba(235, 122, 60, 0);
   }
-  38%,
-  46% {
-    border-color: rgba(235, 122, 60, 0.95);
-    box-shadow: 0 0 12px rgba(235, 122, 60, 0.42);
-  }
-  74%,
-  84% {
-    border-color: rgba(242, 107, 64, 0.85);
-    box-shadow: 0 0 9px rgba(235, 122, 60, 0.32);
+  50% {
+    border-color: rgba(235, 122, 60, 0.9);
+    box-shadow: 0 0 10px rgba(235, 122, 60, 0.34);
   }
 }
 
 @keyframes contornoPeligro {
   0%,
-  18%,
-  48%,
-  72%,
   100% {
-    border-color: rgba(242, 68, 100, 0.32);
+    border-color: rgba(242, 68, 100, 0.34);
     box-shadow: 0 0 0 0 rgba(242, 68, 100, 0);
   }
-  26%,
-  36% {
+  50% {
     border-color: #f24464;
-    box-shadow: 0 0 14px rgba(242, 68, 100, 0.65);
-  }
-  58% {
-    border-color: #ff6b57;
-    box-shadow: 0 0 12px rgba(255, 107, 87, 0.55);
-  }
-  82%,
-  90% {
-    border-color: #f24464;
-    box-shadow: 0 0 15px rgba(242, 68, 100, 0.7);
+    box-shadow: 0 0 12px rgba(242, 68, 100, 0.45);
   }
 }
 
@@ -1784,8 +1641,6 @@
   .panel,
   .feedback,
   .botonSecundario,
-  .botonRed,
-  .botonCopiar,
   .opcionBoton,
   .modalBoton,
   .respaldoVolver,

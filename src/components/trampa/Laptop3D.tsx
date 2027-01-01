@@ -168,7 +168,6 @@ export default function Laptop3D({ escena, vistaPrevia, capasPantalla }: Props) 
     const {
       sinMovimiento,
       nivelActual,
-      pulsoError,
       alertaPulso,
       estaticaAvance,
       camaraAvance,
@@ -196,9 +195,8 @@ export default function Laptop3D({ escena, vistaPrevia, capasPantalla }: Props) 
     }
 
     const t = sinMovimiento ? 0 : clock.elapsedTime;
-    const vibracion = sinMovimiento
-      ? 0
-      : Math.sin(t * 48) * Math.max(pulsoError * 0.008, alertaPulso * 0.012);
+    // Gentle vibration only for the initial pop-up alert; never shake on user errors.
+    const vibracion = sinMovimiento ? 0 : Math.sin(t * 28) * alertaPulso * 0.006;
 
     if (grupo.current) {
       grupo.current.position.set(

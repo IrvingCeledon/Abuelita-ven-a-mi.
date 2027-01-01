@@ -10,33 +10,34 @@ type Props = {
 };
 
 /**
- * Tarjeta modal de aprendizaje y recuperación a punto seguro cuando una respuesta cae en la trampa.
- * Accesible con teclado: enfoca el botón principal al abrir, restaura el foco al cerrar y acepta
- * `Escape` sin bloquear atajos del navegador.
+ * Learning and safe-point recovery dialog shown when a reply triggers a trap.
+ * Focuses the primary button on mount, restores focus on unmount, and captures Escape
+ * before parent listeners (such as Detalle/Carrusel) without blocking browser shortcuts.
  */
 export default function ModalPuntoSeguro({ recuperacion, alContinuar }: Props) {
   const botonContinuarRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
-    const focoPrevio = document.activeElement as HTMLElement | null;
+    const previousFocus = document.activeElement as HTMLElement | null;
     botonContinuarRef.current?.focus({ preventScroll: true });
 
-    const alTeclear = (e: KeyboardEvent) => {
+    const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || e.ctrlKey || e.metaKey || e.altKey) return;
       e.preventDefault();
+      e.stopPropagation();
       alContinuar();
     };
-    window.addEventListener("keydown", alTeclear);
+    window.addEventListener("keydown", onKeyDown, { capture: true });
 
     return () => {
-      window.removeEventListener("keydown", alTeclear);
-      if (focoPrevio && focoPrevio.isConnected) {
-        focoPrevio.focus({ preventScroll: true });
+      window.removeEventListener("keydown", onKeyDown, { capture: true });
+      if (previousFocus && previousFocus.isConnected) {
+        previousFocus.focus({ preventScroll: true });
       }
     };
   }, [alContinuar]);
 
-  const textoBoton = recuperacion.esUltimaSeccion
+  const buttonLabel = recuperacion.esUltimaSeccion
     ? "Finish and review red flags"
     : "Continue from safe point";
 
@@ -70,7 +71,7 @@ export default function ModalPuntoSeguro({ recuperacion, alContinuar }: Props) {
             className={estilos.modalBoton}
             onClick={alContinuar}
           >
-            {textoBoton}
+            {buttonLabel}
           </button>
         </div>
       </div>

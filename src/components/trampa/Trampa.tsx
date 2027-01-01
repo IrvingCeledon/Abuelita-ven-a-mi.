@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import Boton from "@/components/base/Boton";
 import Flecha from "@/components/base/Flecha";
@@ -12,15 +12,6 @@ import { obtenerConversacion, type ConversacionTrampa } from "@/datos/mensajes";
 import { TIEMPOS_INTRO } from "./camaraTrampa";
 import ChatLaptop from "./ChatLaptop";
 import ChatTelefono from "./ChatTelefono";
-import {
-  compartirEnRed,
-  copiarCapturaConTexto,
-  descargarCapturaConTexto,
-  type DatosCompartir,
-  type RedSocial,
-  type ResultadoCompartir,
-  type ResumenTrampa,
-} from "./compartirResultado";
 import {
   escenaInicial,
   NIVEL_INICIAL,
@@ -38,25 +29,44 @@ import estilos from "./trampa.module.css";
 
 const EscenaTrampa = dynamic(() => import("./EscenaTrampa"), { ssr: false });
 
+const COMPACT_VIEWPORT_QUERY = "(max-width: 64rem), (max-height: 42rem)";
+
+function subscribeCompactViewport(onStoreChange: () => void) {
+  const query = window.matchMedia(COMPACT_VIEWPORT_QUERY);
+  query.addEventListener("change", onStoreChange);
+  return () => query.removeEventListener("change", onStoreChange);
+}
+
+/** Detects mobile or low-resolution viewports that should automatically use the 2D layout. */
+function useVentanaCompacta() {
+  return useSyncExternalStore(
+    subscribeCompactViewport,
+    () => window.matchMedia(COMPACT_VIEWPORT_QUERY).matches,
+    () => false,
+  );
+}
+
 type Props = {
   animal: AnimalId;
   alTerminar: () => void;
   independiente?: boolean;
-  /** Renderiza la versión 2D fluida sin montar la escena 3D (pensada para `/message/[animal]`). */
+  /** Forces the fluid 2D layout without mounting the 3D scene (for `/message/[animal]`). */
   sin3D?: boolean;
-  /** Contenedor explícito donde portalar la capa 3D; si se omite, usa `closest('[role="group"]')`. */
+  /** Explicit portal container for embedded mode; falls back to `closest('[role="group"]')`. */
   contenedorPortal?: Element | null;
+  /** Optional share action provided by the parent; hides the share button when omitted. */
+  alCompartir?: () => void;
 };
 
-const TECLAS_IGNORADAS = new Set(["Escape", "Tab", "Shift", "Control", "Alt", "Meta"]);
+const IGNORED_KEYS = new Set(["Escape", "Tab", "Shift", "Control", "Alt", "Meta"]);
 
 /**
- * El juego "Encuentra la trampa".
+ * "Spot the trap" interactive scam simulation.
  *
- * Lo abre `Detalle.tsx` al presionar "Show me the message", funciona solo en `/trampa`
- * y soporta modo 2D (`sin3D`) sin cargar la escena 3D.
+ * Opened from `Detalle.tsx`, standalone at `/trampa`, and in 2D mode (`sin3D` or compact
+ * viewports) without mounting the 3D canvas.
  *
- * ! No cambies los nombres de `animal` y `alTerminar`: así lo llama el carrusel.
+ * ! Keep `animal` and `alTerminar` prop names stable: the carousel depends on them.
  */
 export default function Trampa({
   animal,
@@ -64,6 +74,7 @@ export default function Trampa({
   independiente = false,
   sin3D = false,
   contenedorPortal,
+  alCompartir,
 }: Props) {
   const datosAnimal = ANIMALES.find(({ id }) => id === animal);
   const conversacion = obtenerConversacion(animal);
@@ -80,7 +91,7 @@ export default function Trampa({
 
   return (
     <JuegoConversacion
-      key={`${animal}-${sin3D ? "plano" : "3d"}`}
+      key={animal}
       animal={animal}
       nombreAnimal={datosAnimal.nombre}
       colorAnimal={datosAnimal.color}
@@ -89,6 +100,7 @@ export default function Trampa({
       independiente={independiente}
       sin3D={sin3D}
       contenedorPortal={contenedorPortal}
+      alCompartir={alCompartir}
     />
   );
 }
@@ -102,11 +114,12 @@ type PropsJuego = {
   independiente: boolean;
   sin3D: boolean;
   contenedorPortal?: Element | null;
+  alCompartir?: () => void;
 };
 
 /**
- * Coordina la máquina de estados del juego ({@link useJuegoTrampa}) con la vista 3D opcional
- * ({@link EscenaTrampa}), la tarjeta de punto seguro ({@link ModalPuntoSeguro}) y el panel lateral.
+ * Coordinates the game state machine (`useJuegoTrampa`) with the optional 3D scene
+ * (`EscenaTrampa`), the safe-point learning dialog (`ModalPuntoSeguro`), and `PanelDerecho`.
  */
 function JuegoConversacion({
   animal,
@@ -117,9 +130,13 @@ function JuegoConversacion({
   independiente,
   sin3D,
   contenedorPortal,
+  alCompartir,
 }: PropsJuego) {
   const sinMovimiento = useSinMovimiento();
-  const omitirIntro = sin3D || sinMovimiento;
+  const esVentanaCompacta = useVentanaCompacta();
+  const modoPlano = sin3D || esVentanaCompacta;
+  const omitirIntro = modoPlano || sinMovimiento;
+
   const esSerpiente = animal === "serpiente";
   const esRata = animal === "rata";
   const esCafeteria = esSerpiente || esRata;
@@ -129,26 +146,22 @@ function JuegoConversacion({
   const [faseIntro, setFaseIntro] = useState<FaseIntro>(omitirIntro ? "jugando" : "estatica");
   const [leyendaLista, setLeyendaLista] = useState(false);
   const [textoGrande, setTextoGrande] = useState(false);
-  const [mostrarCompartir, setMostrarCompartir] = useState(false);
-  const [compartiendo, setCompartiendo] = useState(false);
-  const [avisoCompartir, setAvisoCompartir] = useState<ResultadoCompartir | null>(null);
 
   const escenaRef = useRef<EstadoEscenaTrampa>(escenaInicial(colorAnimal, omitirIntro));
   const capasPantalla = useRef<CapasPantalla>({ externo: null, camara: null, objeto: null });
-  const capa3DRef = useRef<HTMLDivElement>(null);
 
   const faseEfectiva: FaseIntro = omitirIntro ? "jugando" : faseIntro;
   const jugandoActivo = faseEfectiva === "jugando";
 
   const alCambiarReaccion = useCallback(
     (reaccion: ReaccionAbuelita, pulsoError?: number) => {
-      if (sin3D) return;
+      if (modoPlano) return;
       escenaRef.current.reaccion = reaccion;
       if (pulsoError !== undefined) {
         escenaRef.current.pulsoError = pulsoError;
       }
     },
-    [sin3D],
+    [modoPlano],
   );
 
   const {
@@ -177,16 +190,16 @@ function JuegoConversacion({
   });
 
   const esperandoAvance =
-    !sin3D && ((faseEfectiva === "alerta" && leyendaLista) || faseEfectiva === "hombro");
+    !modoPlano && ((faseEfectiva === "alerta" && leyendaLista) || faseEfectiva === "hombro");
   const enTransicion =
-    !sin3D &&
+    !modoPlano &&
     (faseEfectiva === "estatica" ||
       faseEfectiva === "calma" ||
       faseEfectiva === "viajeHombro" ||
       faseEfectiva === "viajeZoom");
 
   useEffect(() => {
-    if (sin3D) return;
+    if (modoPlano) return;
     escenaRef.current.nivelMeta = nivelEstado;
     escenaRef.current.sinMovimiento = sinMovimiento;
     if (sinMovimiento) {
@@ -196,14 +209,12 @@ function JuegoConversacion({
       escenaRef.current.pulsoError = 0;
       escenaRef.current.alertaPulso = 0;
     }
-  }, [nivelEstado, sinMovimiento, sin3D]);
+  }, [nivelEstado, sinMovimiento, modoPlano]);
 
-  /**
-   * Al despejar la estática (`calma`), espera un instante en `Safe` y dispara el primer aviso.
-   */
+  /** Triggers the first alert banner right after the intro static clears. */
   useEffect(() => {
-    if (sin3D || faseEfectiva !== "calma") return;
-    const tAlerta = setTimeout(() => {
+    if (modoPlano || faseEfectiva !== "calma") return;
+    const alertTimer = setTimeout(() => {
       const nivelAlAlertar = esSerpiente ? NIVEL_SEGURO : NIVEL_INICIAL;
       setNivelEstado(nivelAlAlertar);
       setFaseIntro("alerta");
@@ -211,22 +222,22 @@ function JuegoConversacion({
       escenaRef.current.nivelMeta = nivelAlAlertar;
       escenaRef.current.reaccion = esSerpiente ? "normal" : "sorpresa";
       escenaRef.current.alertaPulso = 1;
-      escenaRef.current.pulsoError = esSerpiente ? 0 : 0.65;
+      escenaRef.current.pulsoError = 0;
     }, TIEMPOS_INTRO.calma * 1000);
-    return () => clearTimeout(tAlerta);
-  }, [sin3D, faseEfectiva, esSerpiente, setNivelEstado]);
+    return () => clearTimeout(alertTimer);
+  }, [modoPlano, faseEfectiva, esSerpiente, setNivelEstado]);
 
-  /** Tras el primer aviso/corazones, muestra la leyenda para avanzar. */
+  /** Reveals the prompt to advance shortly after the initial alert arrives. */
   useEffect(() => {
-    if (sin3D || faseEfectiva !== "alerta") return;
-    const tLeyenda = setTimeout(() => {
+    if (modoPlano || faseEfectiva !== "alerta") return;
+    const promptTimer = setTimeout(() => {
       setLeyendaLista(true);
     }, TIEMPOS_INTRO.esperaLeyendaAlerta * 1000);
-    return () => clearTimeout(tLeyenda);
-  }, [sin3D, faseEfectiva]);
+    return () => clearTimeout(promptTimer);
+  }, [modoPlano, faseEfectiva]);
 
   const avanzarIntro = useCallback(() => {
-    if (sin3D) return;
+    if (modoPlano) return;
     if (faseEfectiva === "estatica" || faseEfectiva === "calma") {
       const nivelAlAlertar = esSerpiente ? NIVEL_SEGURO : NIVEL_INICIAL;
       setNivelEstado(nivelAlAlertar);
@@ -237,7 +248,7 @@ function JuegoConversacion({
       escenaRef.current.nivelMeta = nivelAlAlertar;
       escenaRef.current.reaccion = esSerpiente ? "normal" : "sorpresa";
       escenaRef.current.alertaPulso = 1;
-      escenaRef.current.pulsoError = esSerpiente ? 0 : 0.55;
+      escenaRef.current.pulsoError = 0;
       return;
     }
     if (faseEfectiva === "alerta") {
@@ -268,26 +279,26 @@ function JuegoConversacion({
       escenaRef.current.nivelMeta = NIVEL_INICIAL;
       escenaRef.current.camaraAvance = 2;
     }
-  }, [sin3D, faseEfectiva, esSerpiente, setNivelEstado]);
+  }, [modoPlano, faseEfectiva, esSerpiente, setNivelEstado]);
 
   useEffect(() => {
-    if (sin3D || jugandoActivo) return;
-    const alTeclear = (e: KeyboardEvent) => {
-      if (e.ctrlKey || e.metaKey || e.altKey || TECLAS_IGNORADAS.has(e.key)) return;
+    if (modoPlano || jugandoActivo) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || IGNORED_KEYS.has(e.key)) return;
       e.preventDefault();
       avanzarIntro();
     };
-    window.addEventListener("keydown", alTeclear);
-    return () => window.removeEventListener("keydown", alTeclear);
-  }, [sin3D, jugandoActivo, avanzarIntro]);
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [modoPlano, jugandoActivo, avanzarIntro]);
 
   const alMontarAncla = useCallback(
-    (nodo: HTMLDivElement | null) => {
-      if (independiente || sin3D || contenedorPortal !== undefined) return;
+    (nodo: HTMLElement | null) => {
+      if (independiente || contenedorPortal !== undefined) return;
       const grupo = nodo?.closest('[role="group"]') ?? null;
       setContenedorFallback((actual) => (actual === grupo ? actual : grupo));
     },
-    [independiente, sin3D, contenedorPortal],
+    [independiente, contenedorPortal],
   );
 
   const alCambiarFase = useCallback((nuevaFase: FaseIntro) => {
@@ -296,12 +307,9 @@ function JuegoConversacion({
 
   const jugarDeNuevo = () => {
     reiniciarJuego();
-    setMostrarCompartir(false);
-    setCompartiendo(false);
-    setAvisoCompartir(null);
     setLeyendaLista(false);
     setFaseIntro("jugando");
-    if (!sin3D) {
+    if (!modoPlano) {
       escenaRef.current.fase = "jugando";
       escenaRef.current.nivelMeta = NIVEL_INICIAL;
       escenaRef.current.reaccion = "sorpresa";
@@ -312,45 +320,9 @@ function JuegoConversacion({
     }
   };
 
-  /** Reúne el estado final y la referencia al lienzo 3D para generar la captura compartible. */
-  const obtenerDatosCompartir = (): DatosCompartir => {
-    const trampas: ResumenTrampa[] = conversacion.pasos.map((paso) => ({
-      senal: paso.senal,
-      estado: estadosTrampa[paso.id] ?? "pendiente",
-    }));
-    return {
-      animal,
-      nombreAnimal,
-      colorAnimal,
-      resultado: estadoJuego === "ganado" ? "ganado" : "estafado",
-      estadoFinal: alertaActual.id,
-      etiquetaEstado: alertaActual.etiqueta,
-      trampas,
-      lienzo3D: sin3D ? null : (capa3DRef.current?.querySelector("canvas") ?? null),
-    };
-  };
+  const destinoPortal = contenedorPortal !== undefined ? contenedorPortal : contenedorFallback;
+  const modoVista: "3d" | "plano" = modoPlano ? "plano" : "3d";
 
-  const ejecutarCompartir = async (accion: () => Promise<ResultadoCompartir>) => {
-    if (compartiendo) return;
-    setCompartiendo(true);
-    try {
-      const resultado = await accion();
-      setAvisoCompartir(resultado);
-    } finally {
-      setCompartiendo(false);
-    }
-  };
-
-  const alCopiarCaptura = () =>
-    ejecutarCompartir(() => copiarCapturaConTexto(obtenerDatosCompartir()));
-
-  const alGuardarCaptura = () =>
-    ejecutarCompartir(() => descargarCapturaConTexto(obtenerDatosCompartir()));
-
-  const alCompartirEnRed = (red: RedSocial) =>
-    ejecutarCompartir(() => compartirEnRed(red, obtenerDatosCompartir()));
-
-  const modoVista: "3d" | "plano" = sin3D ? "plano" : "3d";
   const vistaChat = usaLaptop ? (
     <ChatLaptop
       contacto={conversacion.contacto}
@@ -405,17 +377,11 @@ function JuegoConversacion({
       visible={jugandoActivo}
       pausado={pausado}
       modo={modoVista}
-      mostrarCompartir={mostrarCompartir}
-      compartiendo={compartiendo}
-      avisoCompartir={avisoCompartir}
-      refAncla={alMontarAncla}
+      refAncla={modoPlano ? undefined : alMontarAncla}
       alPedirPista={pedirPista}
       alJugarDeNuevo={jugarDeNuevo}
       alTerminar={alTerminar}
-      alAlternarCompartir={() => setMostrarCompartir((v) => !v)}
-      alCopiarCaptura={alCopiarCaptura}
-      alGuardarCaptura={alGuardarCaptura}
-      alCompartirEnRed={alCompartirEnRed}
+      alCompartir={alCompartir}
     />
   );
 
@@ -423,14 +389,54 @@ function JuegoConversacion({
     <ModalPuntoSeguro recuperacion={recuperacion} alContinuar={continuarDesdePuntoSeguro} />
   );
 
-  if (sin3D) {
+  if (modoPlano) {
+    const tono = alertaActual.tono;
+
+    if (!independiente && destinoPortal) {
+      // Portal the 2D view out of Detalle's narrow `.texto` column while keeping Detalle's Back button on top.
+      return (
+        <>
+          <div ref={alMontarAncla} aria-hidden="true" />
+          {createPortal(
+            <section
+              className={estilos.escenaPlana}
+              data-en-detalle="true"
+              data-tono={tono}
+              data-alerta={alertaActual.id}
+              data-respaldo-volver={tono === "oscuro"}
+              aria-labelledby="animal-elegido"
+            >
+              <div className={estilos.respaldoVolver} aria-hidden="true" />
+              <div className={estilos.escenaPlanaScroll}>
+                <div className={estilos.escenaPlanaContenido}>
+                  <div className={estilos.escenaPlanaChat}>{vistaChat}</div>
+                  <div className={estilos.escenaPlanaPanel}>{panelDerecho}</div>
+                </div>
+              </div>
+            </section>,
+            destinoPortal,
+          )}
+          {modalRecuperacion}
+        </>
+      );
+    }
+
     return (
       <section
+        ref={independiente ? undefined : alMontarAncla}
         className={estilos.escenaPlana}
-        data-tono={alertaActual.tono}
+        data-tono={tono}
         data-alerta={alertaActual.id}
         aria-labelledby="animal-elegido"
       >
+        {independiente && (
+          <div className={estilos.barraVolverPlano}>
+            <Link href="/carrusel" className={estilos.volverPlano}>
+              <Flecha izquierda />
+              Back to carousel
+            </Link>
+          </div>
+        )}
         <div className={estilos.escenaPlanaContenido}>
           <div className={estilos.escenaPlanaChat}>{vistaChat}</div>
           <div className={estilos.escenaPlanaPanel}>{panelDerecho}</div>
@@ -456,11 +462,9 @@ function JuegoConversacion({
   const subtituloAlerta = textosIntro?.subtituloAlerta ?? conversacion.subtitulo;
   const textoAvanzarAlerta = textosIntro?.avanzarAlerta ?? "Press any button to start";
   const textoAvanzarZoom = textosIntro?.avanzarZoom ?? "Press any key to look at the phone";
-  const destinoPortal = contenedorPortal !== undefined ? contenedorPortal : contenedorFallback;
 
   const capa3D = (
     <div
-      ref={capa3DRef}
       className={estilos.escenaFondo}
       data-tono={tono}
       data-alerta={alertaActual.id}

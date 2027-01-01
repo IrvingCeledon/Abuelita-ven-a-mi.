@@ -64,7 +64,7 @@ export const ESTADOS_ALERTA: readonly InfoEstadoAlerta[] = [
   {
     id: "estafado",
     nivel: 4,
-    etiqueta: "Scammed",
+    etiqueta: "Paused to review",
     colorFondo: "#120406",
     estatica: 0.68,
     tono: "oscuro",
