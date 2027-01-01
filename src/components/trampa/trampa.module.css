@@ -458,7 +458,8 @@
 }
 
 .itemTrampa[data-estado="fail"],
-.itemTrampa[data-estado="death"] {
+.itemTrampa[data-estado="death"],
+.itemTrampa[data-revelada="true"] {
   color: var(--tinta);
 }
 
@@ -620,16 +621,22 @@
   font-weight: 700;
   transition:
     background-color 0.2s var(--salida),
-    color 0.2s var(--salida);
+    color 0.2s var(--salida),
+    opacity 0.2s var(--salida);
+}
+
+.botonSecundario:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
 }
 
 @media (hover: hover) {
-  .botonSecundario:hover {
+  .botonSecundario:not(:disabled):hover {
     background: var(--tinta);
     color: var(--crema);
   }
 
-  .panel[data-tono="oscuro"] .botonSecundario:hover {
+  .panel[data-tono="oscuro"] .botonSecundario:not(:disabled):hover {
     color: var(--negro);
   }
 }
@@ -734,14 +741,38 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  width: 420px;
-  height: 780px;
   overflow: hidden;
   border-radius: 18px;
   background: #171310;
   color: var(--crema);
   font-family: var(--fuente-texto), sans-serif;
   box-shadow: inset 0 0 0 1px rgba(251, 243, 230, 0.14);
+}
+
+.telefonoPantalla[data-modo="3d"] {
+  width: 420px;
+  height: 780px;
+}
+
+.telefonoPantalla[data-modo="plano"] {
+  --tam-chat: 17px;
+  --tam-opcion: 16px;
+
+  width: 100%;
+  max-width: 28rem;
+  min-height: 32rem;
+  max-height: 82svh;
+  border: 2px solid rgba(251, 243, 230, 0.18);
+  box-shadow: none;
+}
+
+.telefonoPantalla[data-modo="plano"] .hilo {
+  min-height: 12rem;
+}
+
+.telefonoPantalla[data-modo="plano"] .bandejaOpciones[data-visible="true"] {
+  max-height: none;
+  overflow-y: visible;
 }
 
 .telefonoPantalla[data-grande="true"] {
@@ -1090,14 +1121,42 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  width: 600px;
-  height: 460px;
   overflow: hidden;
   border-radius: 10px;
   background: #14181f;
   color: var(--crema);
   font-family: var(--fuente-texto), sans-serif;
   box-shadow: inset 0 0 0 1px rgba(251, 243, 230, 0.16);
+}
+
+.laptopPantalla[data-modo="3d"] {
+  width: 600px;
+  height: 460px;
+}
+
+.laptopPantalla[data-modo="plano"] {
+  --tam-chat: 16px;
+  --tam-opcion: 15px;
+
+  width: 100%;
+  max-width: 38rem;
+  min-height: 30rem;
+  max-height: 82svh;
+  border: 2px solid rgba(251, 243, 230, 0.2);
+  box-shadow: none;
+}
+
+.laptopPantalla[data-modo="plano"] .laptopHilo {
+  min-height: 11rem;
+}
+
+.laptopPantalla[data-modo="plano"] .laptopBandeja[data-visible="true"] {
+  max-height: none;
+  overflow-y: visible;
+}
+
+.laptopPantalla[data-modo="plano"] .laptopEncabezado {
+  flex-wrap: wrap;
 }
 
 .laptopPantalla[data-grande="true"] {
@@ -1382,9 +1441,176 @@
   text-align: center;
 }
 
-.chatTerminado[data-resultado="estafado"] {
-  background: rgba(242, 107, 91, 0.2);
-  color: #ffd5c2;
+.chatTerminado[data-resultado="estafado"],
+.chatTerminado[data-resultado="completado_con_alerta"] {
+  background: rgba(217, 170, 85, 0.18);
+  color: #f8dfa4;
+}
+
+/* ---------- Modo 2D fluido (`sin3D`) pensado para celular y `/message/[animal]` ---------- */
+
+.escenaPlana {
+  --vel-contorno-seguro: 5s;
+  --vel-contorno-cautela: 3.25s;
+  --vel-contorno-duda: 2.75s;
+  --vel-contorno-peligro: 2s;
+
+  min-height: 100svh;
+  padding: clamp(1rem, 3vw, 2.25rem);
+  background: var(--negro);
+  color: var(--crema);
+}
+
+.escenaPlana[data-tono="claro"] {
+  background: #eaefd8;
+  color: var(--negro);
+}
+
+.escenaPlanaContenido {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.5rem;
+  align-items: start;
+  width: 100%;
+  max-width: 72rem;
+  margin: 0 auto;
+}
+
+.escenaPlanaChat {
+  display: flex;
+  justify-content: center;
+  min-width: 0;
+}
+
+.escenaPlanaPanel {
+  min-width: 0;
+}
+
+.panel[data-modo="plano"] {
+  opacity: 1;
+  pointer-events: auto;
+  transform: none;
+}
+
+.panel[data-modo="plano"] .titulo {
+  white-space: normal;
+}
+
+@media (min-width: 56rem) {
+  .escenaPlanaContenido {
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+    gap: 2.25rem;
+  }
+}
+
+/* ---------- Tarjeta modal de aprendizaje y recuperación a punto seguro ---------- */
+
+.modalFondo {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background: rgba(15, 12, 10, 0.86);
+}
+
+.modalTarjeta {
+  width: min(36rem, 100%);
+  max-height: calc(100svh - 2rem);
+  overflow-y: auto;
+  padding: clamp(1.25rem, 3vw, 1.85rem);
+  border: 2px solid #f29b38;
+  border-radius: 16px;
+  background: #171310;
+  color: var(--crema);
+  font-family: var(--fuente-texto), sans-serif;
+  animation: brotarLeyenda 0.28s var(--salida) both;
+}
+
+.modalSenal {
+  margin-bottom: 0.45rem;
+  color: #f29b38;
+  font-size: 1rem;
+  font-weight: 800;
+  line-height: 1.3;
+}
+
+.modalTitulo {
+  margin-bottom: 0.9rem;
+  font-family: var(--fuente-titulo), sans-serif;
+  font-size: clamp(2.2rem, 5vw, 3.1rem);
+  font-weight: 900;
+  line-height: 1;
+  color: var(--crema);
+}
+
+.modalCuerpo {
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+  margin-bottom: 1.35rem;
+}
+
+.modalTexto {
+  font-size: var(--letra-chica);
+  font-weight: 700;
+  line-height: 1.45;
+  color: var(--crema);
+}
+
+.modalExplicacion {
+  font-size: var(--letra-chica);
+  line-height: 1.48;
+  color: rgba(251, 243, 230, 0.86);
+}
+
+.modalCita {
+  padding: 0.85rem 1rem;
+  border: 1.5px solid rgba(206, 242, 128, 0.45);
+  border-radius: 12px;
+  background: #1f2918;
+}
+
+.modalCitaEtiqueta {
+  margin-bottom: 0.25rem;
+  color: var(--lima);
+  font-size: 0.98rem;
+  font-weight: 800;
+}
+
+.modalCitaTexto {
+  font-size: var(--letra-chica);
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--crema);
+}
+
+.modalAcciones {
+  display: flex;
+  justify-content: flex-start;
+}
+
+.modalBoton {
+  padding: 0.9rem 1.5rem;
+  border: 2px solid var(--lima);
+  border-radius: 99rem;
+  background: var(--lima);
+  color: var(--negro);
+  font-size: var(--letra-chica);
+  font-weight: 800;
+  transition: opacity 0.2s var(--salida);
+}
+
+.modalBoton:focus-visible {
+  outline: 3px solid var(--crema);
+  outline-offset: 3px;
+}
+
+@media (hover: hover) {
+  .modalBoton:hover {
+    opacity: 0.9;
+  }
 }
 
 @keyframes brotarAlerta {
@@ -1524,6 +1750,7 @@
   .botonSaltar,
   .flechaSaltarUno,
   .flechaSaltarDos,
+  .modalTarjeta,
   .telefonoPantalla .opcionBoton,
   .laptopPantalla .opcionBoton,
   .itemTrampa[data-actual="true"] {
@@ -1560,6 +1787,7 @@
   .botonRed,
   .botonCopiar,
   .opcionBoton,
+  .modalBoton,
   .respaldoVolver,
   .volverSolo,
   .pasoEstado {

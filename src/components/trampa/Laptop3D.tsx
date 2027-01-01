@@ -5,7 +5,13 @@ import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { GUION_ESTATICA, tramoTrampa } from "./camaraTrampa";
 import type { ConEscenaTrampa } from "./estadoTrampa";
-import type { CapasPantalla, VistaPreviaTelefono } from "./Telefono3D";
+import {
+  crearMultiplicadorObjeto,
+  partirLineas,
+  proyectarPantalla,
+  type CapasPantalla,
+} from "./proyeccionPantalla";
+import type { VistaPreviaTelefono } from "./Telefono3D";
 
 /**
  * Medidas de la pantalla de la laptop:
@@ -27,85 +33,7 @@ const COLOR_LUZ_CALMA = new THREE.Color("#DCEEFF");
 const COLOR_LUZ_VIRUS = new THREE.Color("#F24464");
 const COLOR_LUZ_PELIGRO = new THREE.Color("#D9533B");
 
-const MULT_CAMARA = [1, -1, 1, 1, 1, -1, 1, 1, 1, -1, 1, 1, 1, -1, 1, 1];
-const ESCALA_CSS = 1 / PIXELES_POR_UNIDAD;
-const MULT_OBJETO = [
-  ESCALA_CSS,
-  ESCALA_CSS,
-  ESCALA_CSS,
-  1,
-  -ESCALA_CSS,
-  -ESCALA_CSS,
-  -ESCALA_CSS,
-  -1,
-  ESCALA_CSS,
-  ESCALA_CSS,
-  ESCALA_CSS,
-  1,
-  1,
-  1,
-  1,
-  1,
-];
-
-function matrizCss(matriz: THREE.Matrix4, multiplicadores: number[], prefijo = "") {
-  const e = matriz.elements;
-  let salida = `${prefijo}matrix3d(`;
-  for (let i = 0; i < 16; i += 1) {
-    const valor = multiplicadores[i] * e[i];
-    salida += (Math.abs(valor) < 1e-10 ? 0 : valor) + (i < 15 ? "," : ")");
-  }
-  return salida;
-}
-
-/** Proyecta la malla de la pantalla de la laptop sobre las capas DOM donde vive `ChatLaptop`. */
-function proyectarPantallaLaptop(
-  capas: CapasPantalla,
-  pantalla: THREE.Mesh,
-  camera: THREE.Camera,
-  size: { width: number; height: number },
-  opacidad: number,
-  interactivo: boolean,
-) {
-  const { externo, camara, objeto } = capas;
-  if (!externo || !camara || !objeto) return;
-
-  if (opacidad <= 0.005) {
-    objeto.style.opacity = "0";
-    objeto.style.pointerEvents = "none";
-    return;
-  }
-
-  camera.updateMatrixWorld();
-  pantalla.updateWorldMatrix(true, false);
-
-  const mitadAncho = size.width / 2;
-  const mitadAlto = size.height / 2;
-  const fov = camera.projectionMatrix.elements[5] * mitadAlto;
-
-  externo.style.perspective = `${fov}px`;
-  camara.style.transform = `translateZ(${fov}px)${matrizCss(camera.matrixWorldInverse, MULT_CAMARA)}translate(${mitadAncho}px,${mitadAlto}px)`;
-  objeto.style.transform = matrizCss(pantalla.matrixWorld, MULT_OBJETO, "translate(-50%,-50%)");
-  objeto.style.opacity = String(opacidad);
-  objeto.style.pointerEvents = interactivo ? "auto" : "none";
-}
-
-function partirLineas(ctx: CanvasRenderingContext2D, texto: string, anchoMax: number): string[] {
-  const palabras = texto.split(" ");
-  const lineas: string[] = [];
-  let actual = "";
-  for (const palabra of palabras) {
-    const prueba = actual ? `${actual} ${palabra}` : palabra;
-    if (ctx.measureText(prueba).width > anchoMax && actual) {
-      lineas.push(actual);
-      actual = palabra;
-    } else {
-      actual = prueba;
-    }
-  }
-  if (actual) lineas.push(actual);
-  return lineas.slice(0, 3);
-}
+const MULT_OBJETO = crearMultiplicadorObjeto(PIXELES_POR_UNIDAD);
 
 /**
  * Dibuja la vista previa WebGL en la pantalla de la laptop (navegador con el foro + pop-up falso de virus)
@@ -179,7 +107,7 @@ function crearTexturaVistaPreviaLaptop(vista: VistaPreviaTelefono): THREE.Canvas
   ctx.fillRect(38, 238, 524, 130);
   ctx.fillStyle = "#FBF3E6";
   ctx.font = "500 16px sans-serif";
-  const lineas = partirLineas(ctx, vista.primerMensaje, 488);
+  const lineas = partirLineas(ctx, vista.primerMensaje, 488, 3);
   lineas.forEach((linea, idx) => {
     ctx.fillText(linea, 54, 272 + idx * 28);
   });
@@ -254,7 +182,15 @@ export default function Laptop3D({ escena, vistaPrevia, capasPantalla }: Props) 
 
     if (!visible) {
       if (pantalla.current) {
-        proyectarPantallaLaptop(capasPantalla.current, pantalla.current, camera, size, 0, false);
+        proyectarPantalla(
+          capasPantalla.current,
+          pantalla.current,
+          camera,
+          size,
+          0,
+          false,
+          MULT_OBJETO,
+        );
       }
       return;
     }
@@ -296,13 +232,14 @@ export default function Laptop3D({ escena, vistaPrevia, capasPantalla }: Props) 
     }
 
     if (pantalla.current) {
-      proyectarPantallaLaptop(
+      proyectarPantalla(
         capasPantalla.current,
         pantalla.current,
         camera,
         size,
         opacidadChat,
         interactivo,
+        MULT_OBJETO,
       );
     }
   });

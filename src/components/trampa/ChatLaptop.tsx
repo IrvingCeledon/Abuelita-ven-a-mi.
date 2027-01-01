@@ -4,6 +4,7 @@ import { useEffect, useRef, type CSSProperties } from "react";
 import type { ContextoForo, OpcionRespuesta } from "@/datos/mensajes";
 import type { BurbujaChat } from "./ChatTelefono";
 import type { EstadoAlerta } from "./estadoTrampa";
+import type { EstadoJuego } from "./useJuegoTrampa";
 import estilos from "./trampa.module.css";
 
 type Props = {
@@ -14,8 +15,10 @@ type Props = {
   contextoForo?: ContextoForo;
   mensajes: BurbujaChat[];
   opciones: OpcionRespuesta[];
-  estadoJuego: "jugando" | "ganado" | "estafado";
+  estadoJuego: EstadoJuego;
   escribiendo: boolean;
+  pausado?: boolean;
+  modo?: "3d" | "plano";
   estadoAlerta: EstadoAlerta;
   mostrarOpciones: boolean;
   textoGrande: boolean;
@@ -39,6 +42,8 @@ export default function ChatLaptop({
   opciones,
   estadoJuego,
   escribiendo,
+  pausado = false,
+  modo = "3d",
   estadoAlerta,
   mostrarOpciones,
   textoGrande,
@@ -59,8 +64,8 @@ export default function ChatLaptop({
 
   const terminado = estadoJuego !== "jugando";
   const estadoContacto =
-    estadoJuego === "estafado"
-      ? "Remote session active"
+    estadoJuego === "completado_con_alerta"
+      ? "Thread closed"
       : estadoJuego === "ganado"
         ? "Left the forum thread"
         : escribiendo
@@ -71,6 +76,7 @@ export default function ChatLaptop({
     <div
       className={estilos.laptopPantalla}
       style={{ "--acento-chat": colorAcento } as CSSProperties}
+      data-modo={modo}
       data-alerta={estadoAlerta}
       data-grande={textoGrande}
       aria-label="Simulated laptop browser forum conversation"
@@ -176,7 +182,7 @@ export default function ChatLaptop({
           <p className={estilos.chatTerminado} data-resultado={estadoJuego}>
             {estadoJuego === "ganado"
               ? "Thread closed · Scammer stopped"
-              : "Laptop compromised · The scammer won"}
+              : "Simulation finished · Review the red flags"}
           </p>
         ) : (
           <>
@@ -187,7 +193,7 @@ export default function ChatLaptop({
                   key={opcion.id}
                   type="button"
                   className={estilos.opcionBoton}
-                  disabled={escribiendo}
+                  disabled={escribiendo || pausado}
                   onClick={() => alElegir(opcion)}
                 >
                   <span>{opcion.texto}</span>

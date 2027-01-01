@@ -7,6 +7,14 @@ import * as THREE from "three";
 import type { AnimalId } from "@/datos/animales";
 import { GUION_ESTATICA, tramoTrampa } from "./camaraTrampa";
 import type { ConEscenaTrampa } from "./estadoTrampa";
+import {
+  crearMultiplicadorObjeto,
+  partirLineas,
+  proyectarPantalla,
+  type CapasPantalla,
+} from "./proyeccionPantalla";
+
+export type { CapasPantalla };
 
 /** Modelo 3D del celular reutilizado entre trampas (`avispa`, `serpiente`, etc.). */
 const MODELO_MOBIL = "/modelos/mobil.glb";
@@ -49,33 +57,7 @@ const COLOR_LUZ_ALERTA = new THREE.Color("#F29B38");
 const COLOR_LUZ_ALERTA_ROMANCE = new THREE.Color("#FF758F");
 const COLOR_LUZ_PELIGRO = new THREE.Color("#D9533B");
 
-const MULT_CAMARA = [1, -1, 1, 1, 1, -1, 1, 1, 1, -1, 1, 1, 1, -1, 1, 1];
-const ESCALA_CSS = 1 / PIXELES_POR_UNIDAD;
-const MULT_OBJETO = [
-  ESCALA_CSS,
-  ESCALA_CSS,
-  ESCALA_CSS,
-  1,
-  -ESCALA_CSS,
-  -ESCALA_CSS,
-  -ESCALA_CSS,
-  -1,
-  ESCALA_CSS,
-  ESCALA_CSS,
-  ESCALA_CSS,
-  1,
-  1,
-  1,
-  1,
-  1,
-];
-
-/** Capas DOM que reciben la proyección 3D de la pantalla del teléfono sin usar `createRoot`. */
-export type CapasPantalla = {
-  externo: HTMLDivElement | null;
-  camara: HTMLDivElement | null;
-  objeto: HTMLDivElement | null;
-};
+const MULT_OBJETO = crearMultiplicadorObjeto(PIXELES_POR_UNIDAD);
 
 /** Datos ligeros para pintar la textura 3D previa del chat antes de activar el HTML interactivo. */
 export type VistaPreviaTelefono = {
@@ -86,76 +68,6 @@ export type VistaPreviaTelefono = {
   primerMensaje: string;
   hora: string;
 };
-
-/** Convierte una matriz 4×4 de Three.js a `matrix3d(...)` para CSS. */
-function matrizCss(matriz: THREE.Matrix4, multiplicadores: number[], prefijo = "") {
-  const e = matriz.elements;
-  let salida = `${prefijo}matrix3d(`;
-  for (let i = 0; i < 16; i += 1) {
-    const valor = multiplicadores[i] * e[i];
-    salida += (Math.abs(valor) < 1e-10 ? 0 : valor) + (i < 15 ? "," : ")");
-  }
-  return salida;
-}
-
-/** Aplica la proyección 3D de `pantalla` sobre las capas CSS donde vive `ChatTelefono`. */
-function proyectarPantalla(
-  capas: CapasPantalla,
-  pantalla: THREE.Mesh,
-  camera: THREE.Camera,
-  size: { width: number; height: number },
-  opacidad: number,
-  interactivo: boolean,
-) {
-  const { externo, camara, objeto } = capas;
-  if (!externo || !camara || !objeto) return;
-
-  if (opacidad <= 0.005) {
-    objeto.style.opacity = "0";
-    objeto.style.pointerEvents = "none";
-    return;
-  }
-
-  camera.updateMatrixWorld();
-  pantalla.updateWorldMatrix(true, false);
-
-  const mitadAncho = size.width / 2;
-  const mitadAlto = size.height / 2;
-  const fov = camera.projectionMatrix.elements[5] * mitadAlto;
-
-  externo.style.perspective = `${fov}px`;
-  camara.style.transform = `translateZ(${fov}px)${matrizCss(camera.matrixWorldInverse, MULT_CAMARA)}translate(${mitadAncho}px,${mitadAlto}px)`;
-  objeto.style.transform = matrizCss(pantalla.matrixWorld, MULT_OBJETO, "translate(-50%,-50%)");
-  objeto.style.opacity = String(opacidad);
-  objeto.style.pointerEvents = interactivo ? "auto" : "none";
-}
-
-/** Envuelve una frase en líneas cortas para dibujarla dentro del canvas de vista previa. */
-function partirLineas(ctx: CanvasRenderingContext2D, texto: string, anchoMax: number): string[] {
-  const palabras = texto.split(" ");
-  const lineas: string[] = [];
-  let actual = "";
-  for (const palabra of palabras) {
-    const prueba = actual ? `${actual} ${palabra}` : palabra;
-    if (ctx.measureText(prueba).width > anchoMax && actual) {
-      lineas.push(actual);
-      actual = palabra;
-    } else {
-      actual = prueba;
-    }
-  }
-  if (actual) lineas.push(actual);
-  if (lineas.length > 5) {
-    const recortadas = lineas.slice(0, 5);
-    let ultima = recortadas[4];
-    while (ultima.length > 1 && ctx.measureText(`${ultima}...`).width > anchoMax) {
-      ultima = ultima.slice(0, -1).trimEnd();
-    }
-    recortadas[4] = `${ultima}...`;
-    return recortadas;
-  }
-  return lineas;
-}
 
 /**
  * Dibuja una vista previa 3D de la pantalla del chat directamente en una textura WebGL.
@@ -194,7 +106,7 @@ function crearTexturaVistaPrevia(vista: VistaPreviaTelefono): THREE.CanvasTextur
 
   // Burbuja entrante inicial
   ctx.font = "500 18px sans-serif";
-  const lineas = partirLineas(ctx, vista.primerMensaje, 312);
+  const lineas = partirLineas(ctx, vista.primerMensaje, 312, 5);
   const altoBurbuja = Math.max(120, 46 + lineas.length * 28 + 26);
   ctx.fillStyle = "#2A231E";
   ctx.fillRect(20, 134, 344, altoBurbuja);
@@ -324,7 +236,15 @@ export default function Telefono3D({ escena, animal, vistaPrevia, capasPantalla 
 
     if (!visible) {
       if (pantalla.current) {
-        proyectarPantalla(capasPantalla.current, pantalla.current, camera, size, 0, false);
+        proyectarPantalla(
+          capasPantalla.current,
+          pantalla.current,
+          camera,
+          size,
+          0,
+          false,
+          MULT_OBJETO,
+        );
       }
       return;
     }
@@ -380,6 +300,7 @@ export default function Telefono3D({ escena, animal, vistaPrevia, capasPantalla 
         size,
         opacidadChat,
         interactivo,
+        MULT_OBJETO,
       );
     }
   });

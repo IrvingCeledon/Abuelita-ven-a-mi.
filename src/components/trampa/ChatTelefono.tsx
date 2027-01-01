@@ -3,6 +3,7 @@
 import { useEffect, useRef, type CSSProperties } from "react";
 import type { OpcionRespuesta, TipoOpcion } from "@/datos/mensajes";
 import type { EstadoAlerta } from "./estadoTrampa";
+import type { EstadoJuego } from "./useJuegoTrampa";
 import estilos from "./trampa.module.css";
 
 /** Una burbuja visible dentro del historial de la app de mensajería del teléfono. */
@@ -22,8 +23,10 @@ type Props = {
   colorAcento?: string;
   mensajes: BurbujaChat[];
   opciones: OpcionRespuesta[];
-  estadoJuego: "jugando" | "ganado" | "estafado";
+  estadoJuego: EstadoJuego;
   escribiendo: boolean;
+  pausado?: boolean;
+  modo?: "3d" | "plano";
   estadoAlerta: EstadoAlerta;
   mostrarOpciones: boolean;
   textoGrande: boolean;
@@ -47,6 +50,8 @@ export default function ChatTelefono({
   opciones,
   estadoJuego,
   escribiendo,
+  pausado = false,
+  modo = "3d",
   estadoAlerta,
   mostrarOpciones,
   textoGrande,
@@ -67,8 +72,8 @@ export default function ChatTelefono({
 
   const terminado = estadoJuego !== "jugando";
   const estadoContacto =
-    estadoJuego === "estafado"
-      ? "Blocked you"
+    estadoJuego === "completado_con_alerta"
+      ? "Session ended"
       : estadoJuego === "ganado"
         ? "Disconnected"
         : escribiendo
@@ -79,6 +84,7 @@ export default function ChatTelefono({
     <div
       className={estilos.telefonoPantalla}
       style={{ "--acento-chat": colorAcento } as CSSProperties}
+      data-modo={modo}
       data-alerta={estadoAlerta}
       data-grande={textoGrande}
       aria-label="Simulated messaging app conversation"
@@ -161,7 +167,7 @@ export default function ChatTelefono({
           <p className={estilos.chatTerminado} data-resultado={estadoJuego}>
             {estadoJuego === "ganado"
               ? "Conversation ended · Scammer stopped"
-              : "Conversation ended · The scammer won"}
+              : "Simulation finished · Review the red flags"}
           </p>
         ) : (
           <>
@@ -172,7 +178,7 @@ export default function ChatTelefono({
                   key={opcion.id}
                   type="button"
                   className={estilos.opcionBoton}
-                  disabled={escribiendo}
+                  disabled={escribiendo || pausado}
                   onClick={() => alElegir(opcion)}
                 >
                   <span>{opcion.texto}</span>
