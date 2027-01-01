@@ -20,7 +20,6 @@ import {
   type FaseIntro,
   type ReaccionAbuelita,
 } from "./estadoTrampa";
-import ModalPuntoSeguro from "./ModalPuntoSeguro";
 import PanelDerecho from "./PanelDerecho";
 import type { CapasPantalla } from "./proyeccionPantalla";
 import type { VistaPreviaTelefono } from "./Telefono3D";
@@ -119,7 +118,7 @@ type PropsJuego = {
 
 /**
  * Coordinates the game state machine (`useJuegoTrampa`) with the optional 3D scene
- * (`EscenaTrampa`), the safe-point learning dialog (`ModalPuntoSeguro`), and `PanelDerecho`.
+ * (`EscenaTrampa`), diegetic static rewind, and `PanelDerecho`.
  */
 function JuegoConversacion({
   animal,
@@ -164,6 +163,15 @@ function JuegoConversacion({
     [modoPlano],
   );
 
+  const alIniciarRebobinado = useCallback(() => {
+    if (modoPlano || sinMovimiento) return;
+    escenaRef.current.rebobinadoAvance = 0.001;
+  }, [modoPlano, sinMovimiento]);
+
+  const alFinalizarRebobinado = useCallback(() => {
+    escenaRef.current.rebobinadoAvance = 0;
+  }, []);
+
   const {
     pasoIndice,
     pasoActual,
@@ -174,11 +182,11 @@ function JuegoConversacion({
     alertaActual,
     estadoJuego,
     escribiendo,
-    recuperacion,
+    rebobinando,
     pausado,
     feedback,
     alElegirOpcion,
-    continuarDesdePuntoSeguro,
+    saltarRebobinado,
     pedirPista,
     reiniciarJuego,
   } = useJuegoTrampa({
@@ -187,6 +195,8 @@ function JuegoConversacion({
     sinMovimiento,
     nivelInicial: omitirIntro ? NIVEL_INICIAL : NIVEL_SEGURO,
     alCambiarReaccion,
+    alIniciarRebobinado,
+    alFinalizarRebobinado,
   });
 
   const esperandoAvance =
@@ -208,6 +218,7 @@ function JuegoConversacion({
       escenaRef.current.camaraAvance = 2;
       escenaRef.current.pulsoError = 0;
       escenaRef.current.alertaPulso = 0;
+      escenaRef.current.rebobinadoAvance = 0;
     }
   }, [nivelEstado, sinMovimiento, modoPlano]);
 
@@ -292,6 +303,18 @@ function JuegoConversacion({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [modoPlano, jugandoActivo, avanzarIntro]);
 
+  /** Lets S or any non-modifier key skip the active static rewind in both 3D and 2D modes. */
+  useEffect(() => {
+    if (!rebobinando) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || IGNORED_KEYS.has(e.key)) return;
+      e.preventDefault();
+      saltarRebobinado();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [rebobinando, saltarRebobinado]);
+
   const alMontarAncla = useCallback(
     (nodo: HTMLElement | null) => {
       if (independiente || contenedorPortal !== undefined) return;
@@ -315,6 +338,7 @@ function JuegoConversacion({
       escenaRef.current.reaccion = "sorpresa";
       escenaRef.current.pulsoError = 0;
       escenaRef.current.alertaPulso = 0;
+      escenaRef.current.rebobinadoAvance = 0;
       escenaRef.current.estaticaAvance = 1;
       escenaRef.current.camaraAvance = 2;
     }
@@ -335,6 +359,7 @@ function JuegoConversacion({
       estadoJuego={estadoJuego}
       escribiendo={escribiendo}
       pausado={pausado}
+      rebobinando={rebobinando}
       modo={modoVista}
       estadoAlerta={alertaActual.id}
       mostrarOpciones={jugandoActivo}
@@ -342,6 +367,7 @@ function JuegoConversacion({
       sinMovimiento={sinMovimiento}
       alCambiarTextoGrande={() => setTextoGrande((g) => !g)}
       alElegir={alElegirOpcion}
+      alSaltarRebobinado={saltarRebobinado}
     />
   ) : (
     <ChatTelefono
@@ -355,6 +381,7 @@ function JuegoConversacion({
       estadoJuego={estadoJuego}
       escribiendo={escribiendo}
       pausado={pausado}
+      rebobinando={rebobinando}
       modo={modoVista}
       estadoAlerta={alertaActual.id}
       mostrarOpciones={jugandoActivo}
@@ -362,6 +389,7 @@ function JuegoConversacion({
       sinMovimiento={sinMovimiento}
       alCambiarTextoGrande={() => setTextoGrande((g) => !g)}
       alElegir={alElegirOpcion}
+      alSaltarRebobinado={saltarRebobinado}
     />
   );
 
@@ -383,10 +411,6 @@ function JuegoConversacion({
       alTerminar={alTerminar}
       alCompartir={alCompartir}
     />
-  );
-
-  const modalRecuperacion = recuperacion && (
-    <ModalPuntoSeguro recuperacion={recuperacion} alContinuar={continuarDesdePuntoSeguro} />
   );
 
   if (modoPlano) {
@@ -416,7 +440,6 @@ function JuegoConversacion({
             </section>,
             destinoPortal,
           )}
-          {modalRecuperacion}
         </>
       );
     }
@@ -441,7 +464,6 @@ function JuegoConversacion({
           <div className={estilos.escenaPlanaChat}>{vistaChat}</div>
           <div className={estilos.escenaPlanaPanel}>{panelDerecho}</div>
         </div>
-        {modalRecuperacion}
       </section>
     );
   }
@@ -462,6 +484,7 @@ function JuegoConversacion({
   const subtituloAlerta = textosIntro?.subtituloAlerta ?? conversacion.subtitulo;
   const textoAvanzarAlerta = textosIntro?.avanzarAlerta ?? "Press any button to start";
   const textoAvanzarZoom = textosIntro?.avanzarZoom ?? "Press any key to look at the phone";
+  const mostrarSkip = enTransicion || rebobinando;
 
   const capa3D = (
     <div
@@ -547,14 +570,20 @@ function JuegoConversacion({
         </button>
       )}
 
-      {enTransicion && (
+      {rebobinando && (
+        <p className="sr-only" role="status" aria-live="polite">
+          Rewinding to a safer reply.
+        </p>
+      )}
+
+      {mostrarSkip && (
         <button
-          key={faseEfectiva}
+          key={rebobinando ? "rebobinando" : faseEfectiva}
           type="button"
           data-avanzar="skip"
           className={estilos.botonSaltar}
           aria-keyshortcuts="S"
-          onClick={avanzarIntro}
+          onClick={rebobinando ? saltarRebobinado : avanzarIntro}
         >
           <svg
             className={estilos.iconoSaltar}
@@ -592,7 +621,6 @@ function JuegoConversacion({
           Back to carousel
         </Link>
         <div className={estilos.panelSolo}>{panelDerecho}</div>
-        {modalRecuperacion}
       </section>
     );
   }
@@ -601,7 +629,6 @@ function JuegoConversacion({
     <>
       {destinoPortal && createPortal(capa3D, destinoPortal)}
       {panelDerecho}
-      {modalRecuperacion}
     </>
   );
 }

@@ -457,6 +457,7 @@
 
 .itemTrampa[data-estado="fail"],
 .itemTrampa[data-estado="death"],
+.itemTrampa[data-estado="rebobinado"],
 .itemTrampa[data-revelada="true"] {
   color: var(--tinta);
 }
@@ -496,6 +497,17 @@
 .panel[data-tono="oscuro"] .itemTrampa[data-estado="death"] .iconoTrampa {
   border-color: #ffaa9c;
   color: #ffaa9c;
+}
+
+/* Warm amber icon tone for rewound steps with AA contrast on both light and dark panels. */
+.itemTrampa[data-estado="rebobinado"] .iconoTrampa {
+  border-color: #8c4f00;
+  color: #8c4f00;
+}
+
+.panel[data-tono="oscuro"] .itemTrampa[data-estado="rebobinado"] .iconoTrampa {
+  border-color: #f2b65a;
+  color: #f2b65a;
 }
 
 .etiquetaEstado {
@@ -556,6 +568,20 @@
   box-shadow: 0 6px 22px rgba(242, 68, 100, 0.18);
 }
 
+/* Warm educational style for rewound explanations in PanelDerecho. */
+.feedback[data-tipo="rebobinado"] {
+  border-color: rgba(140, 79, 0, 0.45);
+  border-left: 5px solid #8c4f00;
+  border-radius: 12px;
+  background: color-mix(in srgb, #f2b65a 18%, var(--crema));
+}
+
+.panel[data-tono="oscuro"] .feedback[data-tipo="rebobinado"] {
+  border-color: rgba(242, 182, 90, 0.5);
+  border-left: 5px solid #f2b65a;
+  background: rgba(54, 34, 14, 0.8);
+}
+
 .feedbackTitulo {
   display: flex;
   align-items: center;
@@ -566,6 +592,7 @@
 }
 
 .badgeAmigable,
+.badgeRebobinado,
 .badgeCauteloso {
   display: inline-grid;
   place-items: center;
@@ -587,6 +614,16 @@
   color: var(--negro);
 }
 
+.badgeRebobinado {
+  background: #8c4f00;
+  color: var(--crema);
+}
+
+.panel[data-tono="oscuro"] .badgeRebobinado {
+  background: #f2b65a;
+  color: var(--negro);
+}
+
 .badgeCauteloso {
   background: #e0543a;
   color: var(--crema);
@@ -595,6 +632,13 @@
 .feedbackTexto {
   font-size: var(--letra-chica);
   line-height: 1.4;
+}
+
+.feedbackDetalle {
+  margin-top: 0.45rem;
+  font-size: var(--letra-chica);
+  line-height: 1.42;
+  opacity: 0.92;
 }
 
 .accionFinal {
@@ -850,6 +894,10 @@
   color: var(--crema);
 }
 
+.burbuja[data-autor="usuario"][data-corregida="true"] {
+  border: 1.5px dashed var(--negro);
+}
+
 .burbujaTexto {
   margin: 0;
 }
@@ -865,7 +913,8 @@
 }
 
 .etiquetaAcierto,
-.etiquetaProgreso {
+.etiquetaProgreso,
+.etiquetaCorregida {
   font-weight: 800;
 }
 
@@ -1421,113 +1470,87 @@
   }
 }
 
-/* ---------- Tarjeta modal de aprendizaje y recuperación a punto seguro ---------- */
+/* ---------- 2D rewind static overlay (<= 3 Hz: 3 steps per 1.2s = 2.5 Hz) ---------- */
 
-.modalFondo {
-  position: fixed;
+.capaEstaticaPlana {
+  position: absolute;
   inset: 0;
-  z-index: 30;
-  display: grid;
-  place-items: center;
-  padding: 1rem;
-  background: rgba(15, 12, 10, 0.86);
-}
-
-.modalTarjeta {
-  width: min(36rem, 100%);
-  max-height: calc(100svh - 2rem);
-  overflow-y: auto;
-  padding: clamp(1.25rem, 3vw, 1.85rem);
-  border: 2px solid #f29b38;
-  border-radius: 16px;
-  background: #171310;
-  color: var(--crema);
-  font-family: var(--fuente-texto), sans-serif;
-  animation: brotarLeyenda 0.28s var(--salida) both;
-}
-
-.modalSenal {
-  margin-bottom: 0.45rem;
-  color: #f29b38;
-  font-size: 1rem;
-  font-weight: 800;
-  line-height: 1.3;
-}
-
-.modalTitulo {
-  margin-bottom: 0.9rem;
-  font-family: var(--fuente-titulo), sans-serif;
-  font-size: clamp(2.2rem, 5vw, 3.1rem);
-  font-weight: 900;
-  line-height: 1;
-  color: var(--crema);
-}
-
-.modalCuerpo {
+  z-index: 6;
   display: flex;
   flex-direction: column;
-  gap: 0.8rem;
-  margin-bottom: 1.35rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.9rem;
+  padding: 1.25rem;
+  background-color: rgba(15, 12, 10, 0.88);
+  background-image:
+    repeating-linear-gradient(
+      to bottom,
+      rgba(251, 243, 230, 0.08) 0px,
+      rgba(251, 243, 230, 0.08) 2px,
+      transparent 2px,
+      transparent 6px
+    ),
+    repeating-linear-gradient(
+      90deg,
+      rgba(217, 170, 85, 0.07) 0px,
+      rgba(217, 170, 85, 0.07) 3px,
+      transparent 3px,
+      transparent 10px
+    );
+  animation: estaticaPlana 1.2s steps(3, end) infinite;
 }
 
-.modalTexto {
-  font-size: var(--letra-chica);
-  font-weight: 700;
-  line-height: 1.45;
+.etiquetaRebobinando {
+  margin: 0;
   color: var(--crema);
-}
-
-.modalExplicacion {
-  font-size: var(--letra-chica);
-  line-height: 1.48;
-  color: rgba(251, 243, 230, 0.86);
-}
-
-.modalCita {
-  padding: 0.85rem 1rem;
-  border: 1.5px solid rgba(206, 242, 128, 0.45);
-  border-radius: 12px;
-  background: #1f2918;
-}
-
-.modalCitaEtiqueta {
-  margin-bottom: 0.25rem;
-  color: var(--lima);
-  font-size: 0.98rem;
+  font-size: 1.15rem;
   font-weight: 800;
+  letter-spacing: 0.01em;
 }
 
-.modalCitaTexto {
-  font-size: var(--letra-chica);
-  font-weight: 600;
-  line-height: 1.4;
-  color: var(--crema);
-}
-
-.modalAcciones {
-  display: flex;
-  justify-content: flex-start;
-}
-
-.modalBoton {
-  padding: 0.9rem 1.5rem;
-  border: 2px solid var(--lima);
+.botonSaltarPlano {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.55rem 1.05rem;
+  border: 2px solid rgba(251, 243, 230, 0.65);
   border-radius: 99rem;
-  background: var(--lima);
-  color: var(--negro);
-  font-size: var(--letra-chica);
+  background: var(--negro);
+  color: var(--crema);
+  font-size: 1rem;
   font-weight: 800;
-  transition: opacity 0.2s var(--salida);
+  transition:
+    background-color 0.2s var(--salida),
+    border-color 0.2s var(--salida),
+    color 0.2s var(--salida);
 }
 
-.modalBoton:focus-visible {
-  outline: 3px solid var(--crema);
+.botonSaltarPlano:focus-visible {
+  outline: 3px solid var(--lima);
   outline-offset: 3px;
 }
 
 @media (hover: hover) {
-  .modalBoton:hover {
-    opacity: 0.9;
+  .botonSaltarPlano:hover {
+    border-color: var(--lima);
+    background: var(--lima);
+    color: var(--negro);
+  }
+}
+
+@keyframes estaticaPlana {
+  0% {
+    background-position: 0 0, 0 0;
+  }
+  33% {
+    background-position: 0 3px, 4px 0;
+  }
+  66% {
+    background-position: 0 1px, -3px 0;
+  }
+  100% {
+    background-position: 0 0, 0 0;
   }
 }
 
@@ -1643,7 +1666,7 @@
   .botonSaltar,
   .flechaSaltarUno,
   .flechaSaltarDos,
-  .modalTarjeta,
+  .capaEstaticaPlana,
   .telefonoPantalla .opcionBoton,
   .laptopPantalla .opcionBoton,
   .itemTrampa[data-actual="true"] {
@@ -1678,7 +1701,7 @@
   .feedback,
   .botonSecundario,
   .opcionBoton,
-  .modalBoton,
+  .botonSaltarPlano,
   .respaldoVolver,
   .volverSolo,
   .pasoEstado {

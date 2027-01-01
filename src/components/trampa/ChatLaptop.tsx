@@ -18,6 +18,7 @@ type Props = {
   estadoJuego: EstadoJuego;
   escribiendo: boolean;
   pausado?: boolean;
+  rebobinando?: boolean;
   modo?: "3d" | "plano";
   estadoAlerta: EstadoAlerta;
   mostrarOpciones: boolean;
@@ -25,6 +26,7 @@ type Props = {
   sinMovimiento: boolean;
   alCambiarTextoGrande: () => void;
   alElegir: (opcion: OpcionRespuesta) => void;
+  alSaltarRebobinado?: () => void;
 };
 
 /**
@@ -43,6 +45,7 @@ export default function ChatLaptop({
   estadoJuego,
   escribiendo,
   pausado = false,
+  rebobinando = false,
   modo = "3d",
   estadoAlerta,
   mostrarOpciones,
@@ -50,6 +53,7 @@ export default function ChatLaptop({
   sinMovimiento,
   alCambiarTextoGrande,
   alElegir,
+  alSaltarRebobinado,
 }: Props) {
   const hiloRef = useRef<HTMLDivElement>(null);
 
@@ -144,20 +148,27 @@ export default function ChatLaptop({
               className={estilos.burbuja}
               data-autor={mensaje.autor}
               data-resultado={mensaje.resultado}
+              data-corregida={mensaje.corregida ? "true" : undefined}
             >
               <p className={estilos.burbujaTexto}>{mensaje.texto}</p>
               <div className={estilos.burbujaPie}>
-                {mensaje.resultado === "jaque" && (
-                  <span className={estilos.etiquetaAcierto}>★ Red flag spotted</span>
-                )}
-                {mensaje.resultado === "pass" && (
-                  <span className={estilos.etiquetaProgreso}>✓ Good reply</span>
-                )}
-                {mensaje.resultado === "fail" && (
-                  <span className={estilos.etiquetaError}>! Risky reply</span>
-                )}
-                {mensaje.resultado === "death" && (
-                  <span className={estilos.etiquetaError}>! Paused to review</span>
+                {mensaje.corregida ? (
+                  <span className={estilos.etiquetaCorregida}>↺ Safer reply</span>
+                ) : (
+                  <>
+                    {mensaje.resultado === "jaque" && (
+                      <span className={estilos.etiquetaAcierto}>★ Red flag spotted</span>
+                    )}
+                    {mensaje.resultado === "pass" && (
+                      <span className={estilos.etiquetaProgreso}>✓ Good reply</span>
+                    )}
+                    {mensaje.resultado === "fail" && (
+                      <span className={estilos.etiquetaError}>! Risky reply</span>
+                    )}
+                    {mensaje.resultado === "death" && (
+                      <span className={estilos.etiquetaError}>! Paused to review</span>
+                    )}
+                  </>
                 )}
                 {mensaje.hora && <span className={estilos.hora}>{mensaje.hora}</span>}
               </div>
@@ -203,6 +214,23 @@ export default function ChatLaptop({
           </>
         )}
       </div>
+
+      {modo === "plano" && rebobinando && (
+        <div className={estilos.capaEstaticaPlana} role="status" aria-live="polite">
+          <p className={estilos.etiquetaRebobinando}>↺ Rewinding…</p>
+          {alSaltarRebobinado && (
+            <button
+              type="button"
+              className={estilos.botonSaltarPlano}
+              aria-keyshortcuts="S"
+              onClick={alSaltarRebobinado}
+            >
+              <span>Skip</span>
+              <kbd className={estilos.teclaAtajo}>S</kbd>
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 }

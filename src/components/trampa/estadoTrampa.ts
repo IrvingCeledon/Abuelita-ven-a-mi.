@@ -96,8 +96,10 @@ export type EstadoEscenaTrampa = {
   camaraAvance: number;
   /** Pulso visual de la primera alerta sobre el teléfono (1 -> 0). */
   alertaPulso: number;
-  /** Pulso breve de distorsión cuando el usuario comete un error o recibe una alerta. */
+  /** Brief error distortion pulse (kept for compatibility with scene models). */
   pulsoError: number;
+  /** Rewind static sweep progress (0 = idle, 0..1 = smooth static wave over 1.05s). */
+  rebobinadoAvance: number;
   /** Gesto facial y postura actual de la abuelita. */
   reaccion: ReaccionAbuelita;
   colorBase: THREE.Color;
@@ -127,6 +129,7 @@ export function escenaInicial(colorHex: string, sinMovimiento: boolean): EstadoE
     camaraAvance: sinMovimiento ? 2 : 0,
     alertaPulso: 0,
     pulsoError: 0,
+    rebobinadoAvance: 0,
     reaccion: sinMovimiento ? "sorpresa" : "normal",
     colorBase: new THREE.Color(colorHex),
     sinMovimiento,

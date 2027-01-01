@@ -177,7 +177,13 @@ export default function VidrioTrampa({ escena }: ConEscenaTrampa) {
 
     const salidaEstatica = 1 - tramoTrampa(estado.estaticaAvance, GUION_ESTATICA.baja);
     const estatica = calcularEstatica(estado.nivelActual);
-    const fuerza = Math.min(1, Math.max(salidaEstatica, estado.pulsoError * 0.72));
+    // Smooth rise-and-fall static wave during diegetic rewind (shader step stays capped at 3 Hz).
+    const ondaRebobinado =
+      estado.rebobinadoAvance > 0 ? Math.sin(estado.rebobinadoAvance * Math.PI) : 0;
+    const fuerza = Math.min(
+      1,
+      Math.max(salidaEstatica, estado.pulsoError * 0.72, ondaRebobinado * 0.88),
+    );
     if (fuerza < 0.002 && estatica < 0.002) return;
 
     const { uFoto, uColor, uFuerza, uEstatica, uModoCobertura, uTiempo, uBrillo } =
@@ -187,11 +193,14 @@ export default function VidrioTrampa({ escena }: ConEscenaTrampa) {
     uFuerza.value = fuerza;
     uEstatica.value = estatica;
     uTiempo.value = clock.elapsedTime % 100;
-    uBrillo.value = THREE.MathUtils.mapLinear(
-      estado.estaticaAvance,
-      ...GUION_ESTATICA.reflejo,
-      ...FUERA_DEL_VIDRIO,
-    );
+    uBrillo.value =
+      estado.rebobinadoAvance > 0
+        ? THREE.MathUtils.lerp(FUERA_DEL_VIDRIO[1], FUERA_DEL_VIDRIO[0], estado.rebobinadoAvance)
+        : THREE.MathUtils.mapLinear(
+            estado.estaticaAvance,
+            ...GUION_ESTATICA.reflejo,
+            ...FUERA_DEL_VIDRIO,
+          );
 
     pintor.copyFramebufferToTexture(uFoto.value);
     const limpiar = pintor.autoClear;

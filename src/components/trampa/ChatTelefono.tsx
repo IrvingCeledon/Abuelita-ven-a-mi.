@@ -6,13 +6,15 @@ import type { EstadoAlerta } from "./estadoTrampa";
 import type { EstadoJuego } from "./useJuegoTrampa";
 import estilos from "./trampa.module.css";
 
-/** Una burbuja visible dentro del historial de la app de mensajería del teléfono. */
+/** One visible bubble inside the simulated messaging history. */
 export type BurbujaChat = {
   id: string;
   autor: "estafador" | "usuario" | "sistema";
   texto: string;
   hora?: string;
   resultado?: TipoOpcion;
+  /** Marks a safer reply inserted automatically after rewinding a risky choice. */
+  corregida?: boolean;
 };
 
 type Props = {
@@ -26,6 +28,7 @@ type Props = {
   estadoJuego: EstadoJuego;
   escribiendo: boolean;
   pausado?: boolean;
+  rebobinando?: boolean;
   modo?: "3d" | "plano";
   estadoAlerta: EstadoAlerta;
   mostrarOpciones: boolean;
@@ -33,6 +36,7 @@ type Props = {
   sinMovimiento: boolean;
   alCambiarTextoGrande: () => void;
   alElegir: (opcion: OpcionRespuesta) => void;
+  alSaltarRebobinado?: () => void;
 };
 
 /**
@@ -51,6 +55,7 @@ export default function ChatTelefono({
   estadoJuego,
   escribiendo,
   pausado = false,
+  rebobinando = false,
   modo = "3d",
   estadoAlerta,
   mostrarOpciones,
@@ -58,6 +63,7 @@ export default function ChatTelefono({
   sinMovimiento,
   alCambiarTextoGrande,
   alElegir,
+  alSaltarRebobinado,
 }: Props) {
   const hiloRef = useRef<HTMLDivElement>(null);
 
@@ -132,20 +138,27 @@ export default function ChatTelefono({
               className={estilos.burbuja}
               data-autor={mensaje.autor}
               data-resultado={mensaje.resultado}
+              data-corregida={mensaje.corregida ? "true" : undefined}
             >
               <p className={estilos.burbujaTexto}>{mensaje.texto}</p>
               <div className={estilos.burbujaPie}>
-                {mensaje.resultado === "jaque" && (
-                  <span className={estilos.etiquetaAcierto}>★ Red flag spotted</span>
-                )}
-                {mensaje.resultado === "pass" && (
-                  <span className={estilos.etiquetaProgreso}>✓ Good reply</span>
-                )}
-                {mensaje.resultado === "fail" && (
-                  <span className={estilos.etiquetaError}>! Risky reply</span>
-                )}
-                {mensaje.resultado === "death" && (
-                  <span className={estilos.etiquetaError}>! Paused to review</span>
+                {mensaje.corregida ? (
+                  <span className={estilos.etiquetaCorregida}>↺ Safer reply</span>
+                ) : (
+                  <>
+                    {mensaje.resultado === "jaque" && (
+                      <span className={estilos.etiquetaAcierto}>★ Red flag spotted</span>
+                    )}
+                    {mensaje.resultado === "pass" && (
+                      <span className={estilos.etiquetaProgreso}>✓ Good reply</span>
+                    )}
+                    {mensaje.resultado === "fail" && (
+                      <span className={estilos.etiquetaError}>! Risky reply</span>
+                    )}
+                    {mensaje.resultado === "death" && (
+                      <span className={estilos.etiquetaError}>! Paused to review</span>
+                    )}
+                  </>
                 )}
                 {mensaje.hora && <span className={estilos.hora}>{mensaje.hora}</span>}
               </div>
@@ -190,6 +203,23 @@ export default function ChatTelefono({
           </>
         )}
       </div>
+
+      {modo === "plano" && rebobinando && (
+        <div className={estilos.capaEstaticaPlana} role="status" aria-live="polite">
+          <p className={estilos.etiquetaRebobinando}>↺ Rewinding…</p>
+          {alSaltarRebobinado && (
+            <button
+              type="button"
+              className={estilos.botonSaltarPlano}
+              aria-keyshortcuts="S"
+              onClick={alSaltarRebobinado}
+            >
+              <span>Skip</span>
+              <kbd className={estilos.teclaAtajo}>S</kbd>
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 }

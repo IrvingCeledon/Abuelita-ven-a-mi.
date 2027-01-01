@@ -17,24 +17,29 @@ import {
 } from "./estadoTrampa";
 
 export type EstadoJuego = "jugando" | "ganado" | "completado_con_alerta";
-export type EstadoPaso = "pendiente" | TipoOpcion;
+export type EstadoPaso = "pendiente" | TipoOpcion | "rebobinado";
+export type FaseRebobinado = "ninguna" | "consecuencia" | "estatica";
 
 export type Retroalimentacion = {
-  tipo: "inicio" | TipoOpcion | "pista";
+  tipo: "inicio" | TipoOpcion | "pista" | "rebobinado";
   titulo: string;
   texto: string;
+  /** Optional second paragraph explaining why a rewound safer reply protects the visitor. */
+  detalle?: string;
 };
 
-/** Paused learning state shown when a reply triggers a trap or ends on a risky choice. */
-export type RecuperacionTrampa = {
-  tipo: "fail" | "death";
-  titulo: string;
-  quePaso: string;
-  senal: string;
-  explicacionSenal: string;
-  respuestaSegura: string;
-  esUltimaSeccion: boolean;
+type RebobinadoPendiente = {
+  idUsuario: string;
+  idEstafador: string;
+  opcionElegida: OpcionRespuesta;
+  paso: PasoConversacion;
+  pasoIndice: number;
+  esUltima: boolean;
+  turno: number;
 };
+
+const DURACION_CONSECUENCIA_MS = 700;
+const DURACION_ESTATICA_MS = 1050;
 
 const DEFAULT_INITIAL_FEEDBACK: Retroalimentacion = {
   tipo: "inicio",
@@ -64,12 +69,24 @@ function buildInitialMessages(conversacion: ConversacionTrampa): BurbujaChat[] {
   ];
 }
 
-/** Picks the clearest safe reply for the current step to show inside the learning card. */
-function getSafeReply(paso: PasoConversacion): string {
-  const best =
+/**
+ * Picks the safer reply inserted after rewinding a risky turn:
+ * - Steps 1 and 2 use `pass` so the scammer's bridge reply leads naturally into the next step.
+ * - Step 3 uses `jaque` so the conversation closes cleanly.
+ */
+function obtenerOpcionCorregida(paso: PasoConversacion, esUltima: boolean): OpcionRespuesta {
+  if (esUltima) {
+    return (
+      paso.opciones.find((opcion) => opcion.tipo === "jaque") ??
+      paso.opciones.find((opcion) => opcion.tipo === "pass") ??
+      paso.opciones[0]
+    );
+  }
+  return (
+    paso.opciones.find((opcion) => opcion.tipo === "pass") ??
     paso.opciones.find((opcion) => opcion.tipo === "jaque") ??
-    paso.opciones.find((opcion) => opcion.tipo === "pass");
-  return best?.texto ?? "";
+    paso.opciones[0]
+  );
 }
 
 type OpcionesHook = {
@@ -78,12 +95,14 @@ type OpcionesHook = {
   sinMovimiento: boolean;
   nivelInicial: number;
   alCambiarReaccion?: (reaccion: ReaccionAbuelita, pulsoError?: number) => void;
+  alIniciarRebobinado?: () => void;
+  alFinalizarRebobinado?: () => void;
 };
 
 /**
  * State machine for the "Spot the trap" simulation.
- * Preserves the 5 alert levels while pausing calmly with a safe-point learning card
- * whenever a reply triggers a trap or finishes on a risky option.
+ * Keeps the 5 alert levels and uses a skippable diegetic rewind when a reply triggers
+ * `death`, reaches `NIVEL_ESTAFADO`, or picks `fail` on the final step.
  */
 export function useJuegoTrampa({
   conversacion,
@@ -91,6 +110,8 @@ export function useJuegoTrampa({
   sinMovimiento,
   nivelInicial,
   alCambiarReaccion,
+  alIniciarRebobinado,
+  alFinalizarRebobinado,
 }: OpcionesHook) {
   const [pasoIndice, setPasoIndice] = useState(0);
   const [estadosTrampa, setEstadosTrampa] = useState<Record<string, EstadoPaso>>({});
@@ -100,29 +121,145 @@ export function useJuegoTrampa({
   const [nivelEstado, setNivelEstado] = useState(nivelInicial);
   const [estadoJuego, setEstadoJuego] = useState<EstadoJuego>("jugando");
   const [escribiendo, setEscribiendo] = useState(false);
-  const [recuperacion, setRecuperacion] = useState<RecuperacionTrampa | null>(null);
+  const [faseRebobinado, setFaseRebobinado] = useState<FaseRebobinado>("ninguna");
   const [feedback, setFeedback] = useState<Retroalimentacion>(() =>
     buildInitialFeedback(conversacion),
   );
 
-  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const replyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const consequenceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const rewindTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingRewindRef = useRef<RebobinadoPendiente | null>(null);
   const turnCounter = useRef(0);
 
-  useEffect(() => {
-    return () => {
-      if (timerRef.current) clearTimeout(timerRef.current);
-    };
+  const clearAllTimers = useCallback(() => {
+    if (replyTimerRef.current) {
+      clearTimeout(replyTimerRef.current);
+      replyTimerRef.current = null;
+    }
+    if (consequenceTimerRef.current) {
+      clearTimeout(consequenceTimerRef.current);
+      consequenceTimerRef.current = null;
+    }
+    if (rewindTimerRef.current) {
+      clearTimeout(rewindTimerRef.current);
+      rewindTimerRef.current = null;
+    }
   }, []);
+
+  useEffect(() => clearAllTimers, [clearAllTimers]);
 
   const alertaActual = infoEstado(nivelEstado);
   const totalTrampas = conversacion.pasos.length;
   const pasoActual = conversacion.pasos[Math.min(pasoIndice, totalTrampas - 1)];
   const terminado = estadoJuego !== "jugando";
-  const pausado = recuperacion !== null;
+  const rebobinando = faseRebobinado === "estatica";
+  const pausado = faseRebobinado !== "ninguna";
+
+  /**
+   * Commits the pending rewind exactly once: clears timers, strips the risky turn, inserts
+   * the safer reply and scammer response, updates PanelDerecho feedback, and advances or ends.
+   */
+  const completarRebobinado = useCallback(() => {
+    const pending = pendingRewindRef.current;
+    if (!pending) return;
+
+    // Consume immediately so rapid Skip/S presses or timer races cannot duplicate messages.
+    pendingRewindRef.current = null;
+    clearAllTimers();
+    alFinalizarRebobinado?.();
+
+    const {
+      idUsuario,
+      idEstafador,
+      opcionElegida,
+      paso,
+      pasoIndice: indiceOrigen,
+      esUltima,
+      turno,
+    } = pending;
+
+    const corregida = obtenerOpcionCorregida(paso, esUltima);
+    const siguiente = !esUltima ? conversacion.pasos[indiceOrigen + 1] : undefined;
+
+    setFaseRebobinado("ninguna");
+    setEstadosTrampa((prev) => ({ ...prev, [paso.id]: "rebobinado" }));
+
+    setMensajes((prev) => {
+      const sinTurnoRiesgoso = prev.filter((m) => m.id !== idUsuario && m.id !== idEstafador);
+      const nuevos: BurbujaChat[] = [
+        {
+          id: `rebobinado-sistema-${paso.id}-${turno}`,
+          autor: "sistema",
+          texto: "Rewound — that reply didn't happen. Trying a safer reply.",
+        },
+        {
+          id: `corregida-usuario-${paso.id}-${turno}`,
+          autor: "usuario",
+          texto: corregida.texto,
+          resultado: corregida.tipo,
+          corregida: true,
+        },
+        {
+          id: `corregida-estafador-${paso.id}-${turno}`,
+          autor: "estafador",
+          texto: corregida.respuestaEstafador,
+        },
+      ];
+
+      if (siguiente) {
+        nuevos.push({
+          id: `estafador-${siguiente.id}`,
+          autor: "estafador",
+          texto: siguiente.mensajeEstafador,
+          hora: siguiente.hora,
+        });
+      } else {
+        nuevos.push({
+          id: `cierre-rebobinado-${turno}`,
+          autor: "sistema",
+          texto: conversacion.cierreVictoria,
+        });
+      }
+
+      return [...sinTurnoRiesgoso, ...nuevos];
+    });
+
+    if (siguiente) {
+      setPasoIndice(indiceOrigen + 1);
+      setNivelEstado(NIVEL_INICIAL);
+      alCambiarReaccion?.("alivio", 0);
+    } else {
+      setEstadoJuego("completado_con_alerta");
+      setNivelEstado(NIVEL_SEGURO);
+      alCambiarReaccion?.("jaque", 0);
+    }
+
+    setFeedback({
+      tipo: "rebobinado",
+      titulo: `Rewound — ${paso.senal}`,
+      texto: opcionElegida.comentario,
+      detalle: `${corregida.comentario} ${paso.explicacion}`,
+    });
+  }, [
+    clearAllTimers,
+    alFinalizarRebobinado,
+    conversacion.pasos,
+    conversacion.cierreVictoria,
+    alCambiarReaccion,
+  ]);
+
+  /** Skips the active static rewind immediately if one is currently playing. */
+  const saltarRebobinado = useCallback(() => {
+    if (faseRebobinado !== "estatica") return;
+    completarRebobinado();
+  }, [faseRebobinado, completarRebobinado]);
 
   const alElegirOpcion = useCallback(
     (opcion: OpcionRespuesta) => {
-      if (!activo || estadoJuego !== "jugando" || escribiendo || recuperacion !== null) return;
+      if (!activo || estadoJuego !== "jugando" || escribiendo || faseRebobinado !== "ninguna") {
+        return;
+      }
       const turno = ++turnCounter.current;
       const esUltima = pasoIndice >= totalTrampas - 1;
 
@@ -133,81 +270,81 @@ export function useJuegoTrampa({
           return;
         }
         setEscribiendo(true);
-        timerRef.current = setTimeout(() => {
+        replyTimerRef.current = setTimeout(() => {
+          replyTimerRef.current = null;
           run();
           setEscribiendo(false);
         }, delayMs);
       };
 
-      setMensajes((prev) => [
-        ...prev,
-        {
-          id: `usuario-${pasoActual.id}-${turno}`,
-          autor: "usuario",
-          texto: opcion.texto,
-          resultado: opcion.tipo,
-        },
-      ]);
+      const startRewindSequence = (
+        idUsuario: string,
+        idEstafador: string,
+        nivelConsecuencia: number,
+        reaccionConsecuencia: ReaccionAbuelita,
+        tituloConsecuencia: string,
+      ) => {
+        pendingRewindRef.current = {
+          idUsuario,
+          idEstafador,
+          opcionElegida: opcion,
+          paso: pasoActual,
+          pasoIndice,
+          esUltima,
+          turno,
+        };
 
-      setEstadosTrampa((prev) => ({ ...prev, [pasoActual.id]: opcion.tipo }));
+        if (sinMovimiento) {
+          completarRebobinado();
+          return;
+        }
 
-      if (opcion.tipo === "jaque") {
-        setNivelEstado(NIVEL_SEGURO);
-        setEstadoJuego("ganado");
-        alCambiarReaccion?.("jaque");
+        setNivelEstado(nivelConsecuencia);
+        alCambiarReaccion?.(reaccionConsecuencia, 0);
+        setFaseRebobinado("consecuencia");
         setFeedback({
-          tipo: "jaque",
-          titulo: `Red flag spotted: ${pasoActual.senal}`,
-          texto: `${opcion.comentario} ${pasoActual.explicacion}`,
-        });
-
-        scheduleReply(480, () => {
-          setMensajes((prev) => [
-            ...prev,
-            {
-              id: `cierre-estafador-${turno}`,
-              autor: "estafador",
-              texto: opcion.respuestaEstafador,
-            },
-            {
-              id: `cierre-sistema-${turno}`,
-              autor: "sistema",
-              texto: conversacion.cierreVictoria,
-            },
-          ]);
-        });
-        return;
-      }
-
-      if (opcion.tipo === "death") {
-        setNivelEstado(NIVEL_ESTAFADO);
-        alCambiarReaccion?.("estafado", 0);
-        setFeedback({
-          tipo: "death",
-          titulo: "Paused to review — risky reply",
+          tipo: opcion.tipo,
+          titulo: tituloConsecuencia,
           texto: opcion.comentario,
         });
 
-        scheduleReply(420, () => {
-          setMensajes((prev) => [
-            ...prev,
-            {
-              id: `reaccion-${pasoActual.id}-${turno}`,
-              autor: "estafador",
-              texto: opcion.respuestaEstafador,
-              hora: pasoActual.hora,
-            },
-          ]);
-          setRecuperacion({
-            tipo: "death",
-            titulo: "Let’s pause and look closely",
-            quePaso: opcion.comentario,
-            senal: pasoActual.senal,
-            explicacionSenal: pasoActual.explicacion,
-            respuestaSegura: getSafeReply(pasoActual),
-            esUltimaSeccion: esUltima,
-          });
-        });
+        setMensajes((prev) => [
+          ...prev,
+          {
+            id: idUsuario,
+            autor: "usuario",
+            texto: opcion.texto,
+            resultado: opcion.tipo,
+          },
+          {
+            id: idEstafador,
+            autor: "estafador",
+            texto: opcion.respuestaEstafador,
+            hora: pasoActual.hora,
+          },
+        ]);
+
+        consequenceTimerRef.current = setTimeout(() => {
+          consequenceTimerRef.current = null;
+          if (!pendingRewindRef.current) return;
+          setFaseRebobinado("estatica");
+          alIniciarRebobinado?.();
+
+          rewindTimerRef.current = setTimeout(() => {
+            rewindTimerRef.current = null;
+            completarRebobinado();
+          }, DURACION_ESTATICA_MS);
+        }, DURACION_CONSECUENCIA_MS);
+      };
+
+      if (opcion.tipo === "death") {
+        startRewindSequence(
+          `usuario-${pasoActual.id}-${turno}`,
+          `reaccion-${pasoActual.id}-${turno}`,
+          NIVEL_ESTAFADO,
+          "estafado",
+          "Rewinding — let’s try a safer reply",
+        );
         return;
       }
 
@@ -215,43 +352,31 @@ export function useJuegoTrampa({
         const nuevoNivel = Math.min(NIVEL_ESTAFADO, nivelEstado + 1);
         const fueEstafado = nuevoNivel >= NIVEL_ESTAFADO;
 
-        setNivelEstado(nuevoNivel);
-        alCambiarReaccion?.(fueEstafado ? "estafado" : "error", 0);
-
         if (fueEstafado || esUltima) {
-          setFeedback({
-            tipo: "fail",
-            titulo: fueEstafado
-              ? "Paused to review — the scam was closing in"
-              : "Close call — pause and review",
-            texto: opcion.comentario,
-          });
-
-          scheduleReply(480, () => {
-            setMensajes((prev) => [
-              ...prev,
-              {
-                id: `reaccion-${pasoActual.id}-${turno}`,
-                autor: "estafador",
-                texto: opcion.respuestaEstafador,
-                hora: pasoActual.hora,
-              },
-            ]);
-            setRecuperacion({
-              tipo: "fail",
-              titulo: fueEstafado
-                ? "Let’s pause before going further"
-                : "Close call — that reply kept the chat going",
-              quePaso: opcion.comentario,
-              senal: pasoActual.senal,
-              explicacionSenal: pasoActual.explicacion,
-              respuestaSegura: getSafeReply(pasoActual),
-              esUltimaSeccion: esUltima,
-            });
-          });
+          startRewindSequence(
+            `usuario-${pasoActual.id}-${turno}`,
+            `reaccion-${pasoActual.id}-${turno}`,
+            nuevoNivel,
+            fueEstafado ? "estafado" : "error",
+            fueEstafado
+              ? "Rewinding — the trap was closing in"
+              : "Close call — rewinding to a safer reply",
+          );
           return;
         }
 
+        setMensajes((prev) => [
+          ...prev,
+          {
+            id: `usuario-${pasoActual.id}-${turno}`,
+            autor: "usuario",
+            texto: opcion.texto,
+            resultado: opcion.tipo,
+          },
+        ]);
+        setEstadosTrampa((prev) => ({ ...prev, [pasoActual.id]: opcion.tipo }));
+        setNivelEstado(nuevoNivel);
+        alCambiarReaccion?.("error", 0);
         setFeedback({
           tipo: "fail",
           titulo: "Careful — they’re trying to pull you in",
@@ -273,6 +398,45 @@ export function useJuegoTrampa({
               autor: "estafador",
               texto: siguiente.mensajeEstafador,
               hora: siguiente.hora,
+            },
+          ]);
+        });
+        return;
+      }
+
+      setMensajes((prev) => [
+        ...prev,
+        {
+          id: `usuario-${pasoActual.id}-${turno}`,
+          autor: "usuario",
+          texto: opcion.texto,
+          resultado: opcion.tipo,
+        },
+      ]);
+      setEstadosTrampa((prev) => ({ ...prev, [pasoActual.id]: opcion.tipo }));
+
+      if (opcion.tipo === "jaque") {
+        setNivelEstado(NIVEL_SEGURO);
+        setEstadoJuego("ganado");
+        alCambiarReaccion?.("jaque", 0);
+        setFeedback({
+          tipo: "jaque",
+          titulo: `Red flag spotted: ${pasoActual.senal}`,
+          texto: `${opcion.comentario} ${pasoActual.explicacion}`,
+        });
+
+        scheduleReply(480, () => {
+          setMensajes((prev) => [
+            ...prev,
+            {
+              id: `cierre-estafador-${turno}`,
+              autor: "estafador",
+              texto: opcion.respuestaEstafador,
+            },
+            {
+              id: `cierre-sistema-${turno}`,
+              autor: "sistema",
+              texto: conversacion.cierreVictoria,
             },
           ]);
         });
@@ -341,7 +505,7 @@ export function useJuegoTrampa({
       activo,
       estadoJuego,
       escribiendo,
-      recuperacion,
+      faseRebobinado,
       pasoIndice,
       totalTrampas,
       pasoActual,
@@ -349,78 +513,31 @@ export function useJuegoTrampa({
       sinMovimiento,
       conversacion,
       alCambiarReaccion,
+      alIniciarRebobinado,
+      completarRebobinado,
     ],
   );
 
-  /** Closes the learning dialog, restores a safe alert level, and advances or finishes calmly. */
-  const continuarDesdePuntoSeguro = useCallback(() => {
-    if (!recuperacion) return;
-    const turno = ++turnCounter.current;
-    const { esUltimaSeccion } = recuperacion;
-
-    setRecuperacion(null);
-    setNivelEstado(NIVEL_INICIAL);
-    alCambiarReaccion?.("alivio", 0);
-
-    if (!esUltimaSeccion) {
-      const siguiente = conversacion.pasos[pasoIndice + 1];
-      setPasoIndice((i) => i + 1);
-      setMensajes((prev) => [
-        ...prev,
-        {
-          id: `punto-seguro-${turno}`,
-          autor: "sistema",
-          texto: "Returned to a safe point. Watch for the next red flag.",
-        },
-        {
-          id: `estafador-${siguiente.id}`,
-          autor: "estafador",
-          texto: siguiente.mensajeEstafador,
-          hora: siguiente.hora,
-        },
-      ]);
-      setFeedback({
-        tipo: "inicio",
-        titulo: "Back at a safe point",
-        texto: "Read the next message calmly before choosing your reply.",
-      });
-      return;
-    }
-
-    setEstadoJuego("completado_con_alerta");
-    setMensajes((prev) => [
-      ...prev,
-      {
-        id: `cierre-alerta-${turno}`,
-        autor: "sistema",
-        texto: "Returned to a safe point. Review all three red flags in the panel.",
-      },
-    ]);
-    setFeedback({
-      tipo: "fail",
-      titulo: "Simulation finished — review the red flags",
-      texto: "You reached the end safely. Review all three red flags above before moving on.",
-    });
-  }, [recuperacion, conversacion.pasos, pasoIndice, alCambiarReaccion]);
-
   /** Shows a calm hint for the active section without changing the alert level. */
   const pedirPista = useCallback(() => {
-    if (estadoJuego !== "jugando" || recuperacion !== null) return;
+    if (estadoJuego !== "jugando" || faseRebobinado !== "ninguna") return;
     setFeedback({ tipo: "pista", titulo: "Hint", texto: pasoActual.pista });
-  }, [estadoJuego, recuperacion, pasoActual.pista]);
+  }, [estadoJuego, faseRebobinado, pasoActual.pista]);
 
   /** Resets the conversation back to Caution without replaying the 3D intro. */
   const reiniciarJuego = useCallback(() => {
-    if (timerRef.current) clearTimeout(timerRef.current);
+    pendingRewindRef.current = null;
+    clearAllTimers();
+    alFinalizarRebobinado?.();
     setPasoIndice(0);
     setEstadosTrampa({});
     setMensajes(buildInitialMessages(conversacion));
     setNivelEstado(NIVEL_INICIAL);
     setEstadoJuego("jugando");
     setEscribiendo(false);
-    setRecuperacion(null);
+    setFaseRebobinado("ninguna");
     setFeedback(buildInitialFeedback(conversacion));
-  }, [conversacion]);
+  }, [clearAllTimers, alFinalizarRebobinado, conversacion]);
 
   return {
     pasoIndice,
@@ -432,12 +549,13 @@ export function useJuegoTrampa({
     alertaActual,
     estadoJuego,
     escribiendo,
-    recuperacion,
+    faseRebobinado,
+    rebobinando,
     pausado,
     terminado,
     feedback,
     alElegirOpcion,
-    continuarDesdePuntoSeguro,
+    saltarRebobinado,
     pedirPista,
     reiniciarJuego,
   };

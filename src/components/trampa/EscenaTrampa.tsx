@@ -26,6 +26,7 @@ import {
 
 const DURACION_PULSO = 0.45;
 const DURACION_ALERTA_PULSO = 0.9;
+const DURACION_REBOBINADO = 1.05;
 const LUZ_AMBIENTE_SEGURA = new THREE.Color("#FFF6E5");
 const LUZ_AMBIENTE_CAFE = new THREE.Color("#FFE8CC");
 const LUZ_AMBIENTE_AMENAZA = new THREE.Color("#B55336");
@@ -108,6 +109,7 @@ function avanzarEscena(
     estado.camaraAvance = 2;
     estado.pulsoError = 0;
     estado.alertaPulso = 0;
+    estado.rebobinadoAvance = 0;
     return;
   }
 
@@ -116,6 +118,10 @@ function avanzarEscena(
   }
   if (estado.alertaPulso > 0) {
     estado.alertaPulso = Math.max(0, estado.alertaPulso - delta / DURACION_ALERTA_PULSO);
+  }
+  if (estado.rebobinadoAvance > 0) {
+    const siguienteAvance = estado.rebobinadoAvance + delta / DURACION_REBOBINADO;
+    estado.rebobinadoAvance = siguienteAvance >= 1 ? 0 : siguienteAvance;
   }
 
   if (estado.fase === "estatica") {

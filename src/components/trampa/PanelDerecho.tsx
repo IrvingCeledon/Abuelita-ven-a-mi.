@@ -26,7 +26,7 @@ type Props = {
 
 /**
  * Side panel (or stacked panel in 2D mode) showing the three scam red flags,
- * step-by-step feedback, and controls for hints, replay, or optional sharing.
+ * step-by-step feedback (including rewind explanations), and controls.
  */
 export default function PanelDerecho({
   nombreAnimal,
@@ -81,21 +81,25 @@ export default function PanelDerecho({
               ? "★"
               : estado === "pass"
                 ? "✓"
-                : estado === "death" || estado === "fail"
-                  ? "!"
-                  : i + 1;
+                : estado === "rebobinado"
+                  ? "↺"
+                  : estado === "death" || estado === "fail"
+                    ? "!"
+                    : i + 1;
           const statusLabel =
             estado === "jaque"
               ? "Red flag spotted"
               : estado === "pass"
                 ? "Good reply"
-                : estado === "death"
-                  ? "Paused to review"
-                  : estado === "fail"
-                    ? "Risky reply"
-                    : revealedAtEnd
-                      ? "Red flag"
-                      : "";
+                : estado === "rebobinado"
+                  ? "Rewound"
+                  : estado === "death"
+                    ? "Rewound"
+                    : estado === "fail"
+                      ? "Risky reply"
+                      : revealedAtEnd
+                        ? "Red flag"
+                        : "";
           return (
             <li
               key={paso.id}
@@ -123,6 +127,11 @@ export default function PanelDerecho({
               {feedback.tipo === "jaque" ? "★" : feedback.tipo === "pass" ? "✓" : "✦"}
             </span>
           )}
+          {feedback.tipo === "rebobinado" && (
+            <span className={estilos.badgeRebobinado} aria-hidden="true">
+              ↺
+            </span>
+          )}
           {(feedback.tipo === "fail" || feedback.tipo === "death") && (
             <span className={estilos.badgeCauteloso} aria-hidden="true">
               !
@@ -131,6 +140,7 @@ export default function PanelDerecho({
           <span>{feedback.titulo}</span>
         </p>
         <p className={estilos.feedbackTexto}>{feedback.texto}</p>
+        {feedback.detalle && <p className={estilos.feedbackDetalle}>{feedback.detalle}</p>}
       </div>
 
       {terminado && <p className={estilos.accionFinal}>{conversacion.accion}</p>}
