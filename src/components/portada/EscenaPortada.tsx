@@ -69,9 +69,17 @@ function avisar(entrada: Entrada, avance: number) {
  */
 function Director({ seccion, sinMovimiento, viaje, entrada }: Props) {
   useFrame(({ camera }, delta) => {
+    // Keep the camera and carousel pinned inside the museum while an animal/trap is open.
+    if (viaje.current.bloqueado) {
+      avisar(entrada.current, 1);
+      camera.position.set(0, 0, CAMARA);
+      camera.lookAt(0, 0, 0);
+      return;
+    }
     if (!seccion.current) return;
     const { top, height } = seccion.current.getBoundingClientRect();
-    const scroll = THREE.MathUtils.clamp(-top / (height - window.innerHeight), 0, 1);
+    const recorrido = height - window.innerHeight;
+    const scroll = recorrido > 0 ? THREE.MathUtils.clamp(-top / recorrido, 0, 1) : 1;
     avanzar(viaje.current, scroll, delta, sinMovimiento);
     avisar(entrada.current, viaje.current.avance);
     if (entrada.current.adentro) {

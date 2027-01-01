@@ -8,6 +8,12 @@
   top: 0;
 }
 
+.vista[data-bloqueado="true"] {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+}
+
 .inicio {
   position: absolute;
   inset: 0;

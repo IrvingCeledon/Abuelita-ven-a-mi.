@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useRef, useState, type ReactNode, type RefObject } from "react";
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import Marca from "@/components/base/Marca";
 import Flecha from "@/components/base/Flecha";
 import { ANIMALES } from "@/datos/animales";
@@ -18,6 +18,8 @@ type Props = {
   entrada?: RefObject<Entrada>;
   /** `false` mientras se viene de la portada: se esconde y no se puede tocar. */
   listo?: boolean;
+  /** Notifies the host page whenever an animal detail/trap opens or closes. */
+  alCambiarAbierto?: (abierto: boolean) => void;
   /** Cosas 3D extra para la misma escena. */
   children?: ReactNode;
 };
@@ -31,15 +33,31 @@ type Props = {
  *
  * ? La pregunta es `h2` cuando hay portada, porque una página lleva un solo `h1` y ese es el suyo.
  */
-export default function Carrusel({ entrada, listo = true, children }: Props) {
+export default function Carrusel({ entrada, listo = true, alCambiarAbierto, children }: Props) {
   const Titulo = entrada ? "h2" : "h1";
   const pista = useRef<HTMLDivElement>(null);
   const botones = useRef<(HTMLButtonElement | null)[]>([]);
+  const alCambiarAbiertoRef = useRef(alCambiarAbierto);
   const [centro, setCentro] = useState(0);
   const [abierto, setAbierto] = useState<number | null>(null);
   const carrete = useCarrete(pista, setCentro, listo);
   if (!listo && abierto !== null) setAbierto(null);
   const hayAbierto = abierto !== null;
+
+  useEffect(() => {
+    alCambiarAbiertoRef.current = alCambiarAbierto;
+  }, [alCambiarAbierto]);
+
+  // Report open state changes and always release the lock on unmount.
+  useEffect(() => {
+    alCambiarAbiertoRef.current?.(hayAbierto);
+  }, [hayAbierto]);
+
+  useEffect(() => {
+    return () => {
+      alCambiarAbiertoRef.current?.(false);
+    };
+  }, []);
 
   /** Abre la explicación de un animal. */
   const abrir = (indice: number) => {

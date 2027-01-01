@@ -375,6 +375,7 @@
 .panel[data-modo="3d"] {
   max-height: calc(100svh - 4rem);
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding-right: 0.35rem;
   scrollbar-width: thin;
   scrollbar-color: var(--linea) transparent;
@@ -1059,6 +1060,7 @@
   gap: 10px;
   padding: 14px 16px;
   overflow-y: auto;
+  overscroll-behavior: contain;
   scrollbar-width: thin;
   scrollbar-color: rgba(251, 243, 230, 0.25) transparent;
 }
@@ -1156,6 +1158,7 @@
 .bandejaOpciones {
   max-height: 56%;
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 10px 13px 12px;
   border-top: 1px solid rgba(251, 243, 230, 0.14);
   background: #1f1915;
@@ -1432,6 +1435,7 @@
   gap: 9px;
   padding: 12px 14px;
   overflow-y: auto;
+  overscroll-behavior: contain;
   scrollbar-width: thin;
   scrollbar-color: rgba(251, 243, 230, 0.25) transparent;
 }
@@ -1448,6 +1452,7 @@
 .laptopBandeja {
   max-height: 55%;
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 9px 12px 11px;
   border-top: 1px solid rgba(251, 243, 230, 0.14);
   background: #181e28;
@@ -1611,6 +1616,7 @@
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 0.75rem clamp(1rem, 3vw, 2.25rem) 2rem;
 }
 
