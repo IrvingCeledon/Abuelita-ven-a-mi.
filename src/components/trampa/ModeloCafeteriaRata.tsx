@@ -466,5 +466,3 @@ export default function ModeloCafeteriaRata({ escena }: ConEscenaTrampa) {
     </group>
   );
 }
-
-useGLTF.preload(MODELO_CAFETERIA, false);

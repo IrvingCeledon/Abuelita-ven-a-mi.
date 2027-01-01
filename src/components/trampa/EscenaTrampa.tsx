@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect, useRef, type RefObject } from "react";
+import { lazy, Suspense, useEffect, useRef, type RefObject } from "react";
 import { Canvas, useFrame } from "@react-three/fiber";
 import { useGLTF } from "@react-three/drei";
 import * as THREE from "three";
@@ -12,11 +12,7 @@ import {
   posicionCamaraInicial,
   TIEMPOS_INTRO,
 } from "./camaraTrampa";
-import Laptop3D from "./Laptop3D";
-import ModeloAbuelita from "./ModeloAbuelita";
-import ModeloCafeteria from "./ModeloCafeteria";
-import ModeloCafeteriaRata from "./ModeloCafeteriaRata";
-import Telefono3D, { type CapasPantalla, type VistaPreviaTelefono } from "./Telefono3D";
+import type { CapasPantalla, VistaPreviaTelefono } from "./Telefono3D";
 import VidrioTrampa from "./VidrioTrampa";
 import {
   calcularColorFondo,
@@ -24,6 +20,18 @@ import {
   type EstadoEscenaTrampa,
   type FaseIntro,
 } from "./estadoTrampa";
+
+const Laptop3D = lazy(() => import("./Laptop3D"));
+const ModeloAbuelita = lazy(() => import("./ModeloAbuelita"));
+const ModeloCafeteria = lazy(() => import("./ModeloCafeteria"));
+const ModeloCafeteriaRata = lazy(() => import("./ModeloCafeteriaRata"));
+const Telefono3D = lazy(() => import("./Telefono3D"));
+
+const MODELOS_POR_ANIMAL: Partial<Record<AnimalId, readonly string[]>> = {
+  avispa: ["/modelos/abuelita.glb", "/modelos/mobil.glb"],
+  serpiente: ["/modelos/coffe_shop.glb", "/modelos/mobil.glb"],
+  rata: ["/modelos/coffe_shop.glb", "/modelos/obrero.glb"],
+};
 
 const DURACION_PULSO = 0.45;
 const DURACION_ALERTA_PULSO = 0.9;
@@ -55,11 +63,10 @@ export default function EscenaTrampa({
 }: Props) {
   const posInicial = posicionCamaraInicial(animal);
 
-  // Selectively preload the dedicated worker GLB only when opening The Rat scenario.
+  // Selectively preload only the GLB assets required by the active animal scenario.
   useEffect(() => {
-    if (animal === "rata") {
-      useGLTF.preload("/modelos/obrero.glb", false);
-    }
+    const rutas = MODELOS_POR_ANIMAL[animal] ?? MODELOS_POR_ANIMAL.avispa;
+    rutas?.forEach((ruta) => useGLTF.preload(ruta, false));
   }, [animal]);
 
   return (

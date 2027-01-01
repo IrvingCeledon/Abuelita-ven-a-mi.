@@ -277,5 +277,3 @@ export default function ModeloAbuelita({ escena }: ConEscenaTrampa) {
     </group>
   );
 }
-
-useGLTF.preload(MODELO_ABUELITA, false);

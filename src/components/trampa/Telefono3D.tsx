@@ -326,5 +326,3 @@ export default function Telefono3D({ escena, animal, vistaPrevia, capasPantalla 
     </group>
   );
 }
-
-useGLTF.preload(MODELO_MOBIL, false);
